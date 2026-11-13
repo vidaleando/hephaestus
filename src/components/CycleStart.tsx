@@ -113,7 +113,7 @@ export function CycleStart({ entries, maxes, cycle, complete, onStart, onBack }:
                   id={`inc-${lift}`}
                   type="number"
                   inputMode="decimal"
-                  step="2.5"
+                  step="any"
                   value={custom[lift]}
                   onChange={(e) => setCustom({ ...custom, [lift]: e.target.value })}
                   onFocus={(e) => e.currentTarget.select()}

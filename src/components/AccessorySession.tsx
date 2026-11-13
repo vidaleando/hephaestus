@@ -86,7 +86,7 @@ export function AccessorySession({
               id="acc-w"
               type="number"
               inputMode="decimal"
-              step="0.5"
+              step="any"
               min="0"
               value={w}
               placeholder="0 = bodyweight"

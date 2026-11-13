@@ -45,7 +45,7 @@ export function MaxesEditor({ maxes, onSave, onBack }: Props) {
                   id={`max-${lift}`}
                   type="number"
                   inputMode="decimal"
-                  step="0.5"
+                  step="any"
                   min="0"
                   value={values[lift]}
                   onChange={(e) => setValues({ ...values, [lift]: e.target.value })}

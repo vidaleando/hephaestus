@@ -149,7 +149,7 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
                 id="w"
                 type="number"
                 inputMode="decimal"
-                step="0.5"
+                step="any"
                 min="0"
                 placeholder="60"
                 value={weight}

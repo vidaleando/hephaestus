@@ -62,7 +62,7 @@ export function BodyView({ weights, unit, onToggleUnit, onAdd, onRemove, toast }
                 id="bw"
                 type="number"
                 inputMode="decimal"
-                step="0.1"
+                step="any"
                 min="0"
                 placeholder={latest ? fmt(latest.shown) : "80"}
                 value={value}
