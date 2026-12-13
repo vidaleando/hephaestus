@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { TrainingMaxes } from "../lib/programme";
-import { saveFile } from "../lib/saveFile";
+import { saveFile, SaveFileError } from "../lib/saveFile";
 import type { Bodyweight, Entry, Unit } from "../lib/types";
 
 interface Props {
@@ -22,8 +22,8 @@ export function ExportPanel({ entries, maxes, cycle, weights, unit, toast }: Pro
       const { buildWorkbook, exportFileName } = await import("../lib/exportWorkbook");
       const blob = await buildWorkbook({ entries, maxes, cycle, weights, unit });
       if (await saveFile(blob, exportFileName())) toast("Excel file ready");
-    } catch {
-      toast("Couldn't create the Excel file. Try again.");
+    } catch (err) {
+      toast(err instanceof SaveFileError ? err.message : "Couldn't create the Excel file. Try again.");
     } finally {
       setBusy(false);
     }

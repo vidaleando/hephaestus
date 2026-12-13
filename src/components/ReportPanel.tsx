@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { loggedCycles, type TrainingMaxes } from "../lib/programme";
-import { saveFile } from "../lib/saveFile";
+import { saveFile, SaveFileError } from "../lib/saveFile";
 import type { Entry } from "../lib/types";
 
 interface Props {
@@ -24,8 +24,8 @@ export function ReportPanel({ entries, maxes, cycle, toast }: Props) {
       const { buildCycleReport, reportFileName } = await import("../lib/cycleReport");
       const blob = await buildCycleReport({ entries, cycle: selected, currentCycle: cycle, maxes });
       if (await saveFile(blob, reportFileName(selected))) toast(`Cycle ${selected} report ready`);
-    } catch {
-      toast("Couldn't create the report. Try again.");
+    } catch (err) {
+      toast(err instanceof SaveFileError ? err.message : "Couldn't create the report. Try again.");
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,15 @@
+import { supabase } from "./supabase";
+
+/** A problem saving the file that the user can act on; `message` is written for them. */
+export class SaveFileError extends Error {}
+
+/** Firefox for Android can't save files made on the page (it opens about:blank) or share them. */
+const isFirefoxAndroid = () => /android/i.test(navigator.userAgent) && /firefox/i.test(navigator.userAgent);
+
 /**
  * Hand a generated file to the user. On phones this opens the share sheet (so iOS can
- * "Save to Files"); elsewhere it downloads. Resolves false if the user cancelled.
+ * "Save to Files"); on Firefox for Android it downloads from a short-lived link to a copy in
+ * the user's private storage; elsewhere it downloads directly. Resolves false if the user cancelled.
  */
 export async function saveFile(blob: Blob, name: string): Promise<boolean> {
   const file = new File([blob], name, { type: blob.type });
@@ -14,13 +23,39 @@ export async function saveFile(blob: Blob, name: string): Promise<boolean> {
       // Sharing failed for another reason; fall through to a plain download
     }
   }
+  if (isFirefoxAndroid() && supabase) {
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      click(await uploadedLink(data.session.user.id, blob, name));
+      return true;
+    }
+  }
   const url = URL.createObjectURL(blob);
+  click(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
+}
+
+function click(href: string, download?: string) {
   const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
+  a.href = href;
+  if (download) a.download = download;
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
+}
+
+/** Upload to the user's folder and return a signed link that downloads it as `name`. */
+async function uploadedLink(userId: string, blob: Blob, name: string): Promise<string> {
+  if (!supabase) throw new Error("No backend");
+  if (!navigator.onLine) throw new SaveFileError("Connect to the internet to download files in Firefox.");
+  const bucket = supabase.storage.from("exports");
+  const path = `${userId}/${name}`;
+  const { error } = await bucket.upload(path, blob, { upsert: true, contentType: blob.type });
+  if (error) throw error;
+  const { data, error: signErr } = await bucket.createSignedUrl(path, 120, { download: name });
+  if (signErr) throw signErr;
+  // Only needed for the download itself
+  setTimeout(() => void bucket.remove([path]), 5 * 60_000);
+  return data.signedUrl;
 }
