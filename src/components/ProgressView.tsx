@@ -6,6 +6,7 @@ import { CalendarView } from "./CalendarView";
 import { ExerciseProgress } from "./ExerciseProgress";
 import { ExportPanel } from "./ExportPanel";
 import { MainLiftProgress } from "./MainLiftProgress";
+import { ReportPanel } from "./ReportPanel";
 import { Segmented } from "./Segmented";
 
 type Mode = "531" | "calendar" | "exercises";
@@ -39,6 +40,7 @@ export function ProgressView({ entries, unit, maxes, cycle, weights, prs, onRemo
       ) : (
         <ExerciseProgress entries={entries} unit={unit} />
       )}
+      <ReportPanel entries={entries} maxes={maxes} cycle={cycle} toast={toast} />
       <ExportPanel entries={entries} maxes={maxes} cycle={cycle} weights={weights} unit={unit} toast={toast} />
     </section>
   );

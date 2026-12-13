@@ -1,8 +1,14 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  resolve: {
+    alias: Object.fromEntries(
+      ["html2canvas", "canvg", "dompurify"].map((m) => [m, fileURLToPath(new URL("src/lib/emptyModule.ts", import.meta.url))]),
+    ),
+  },
   plugins: [
     react(),
     VitePWA({
@@ -27,6 +33,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The report fonts too, so cycle reports can be made offline
+        globPatterns: ["**/*.{js,css,html,ttf}"],
         runtimeCaching: [
           {
             // Last-loaded log, maxes and weigh-ins, so the app shows your data with no signal.

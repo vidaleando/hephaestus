@@ -185,6 +185,16 @@ export function entryCycle(e: CycleEntry): number | null {
   return e.program_week == null ? null : (e.cycle ?? 1);
 }
 
+/** Cycles with at least one programme entry, newest first. */
+export function loggedCycles(entries: CycleEntry[]): number[] {
+  const cycles = new Set<number>();
+  for (const e of entries) {
+    const c = entryCycle(e);
+    if (c !== null) cycles.add(c);
+  }
+  return [...cycles].sort((a, b) => b - a);
+}
+
 /** The latest entry for one programme exercise in a given cycle, week and day. */
 export function findSessionEntry<T extends CycleEntry>(
   entries: T[],
