@@ -42,7 +42,8 @@ function launchedFromHomeScreen(): boolean {
   }
 }
 
-const installed =
+/** Running as the installed app (opened from the home-screen icon). */
+export const installed =
   launchedFromHomeScreen() ||
   ["standalone", "fullscreen", "minimal-ui"].some((m) => window.matchMedia(`(display-mode: ${m})`).matches) ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
