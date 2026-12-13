@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/exports/:path*",
+      "destination": "https://wqmaqvrfpzxehbboftgf.supabase.co/storage/v1/object/sign/exports/:path*"
+    }
+  ]
+}

@@ -35,6 +35,8 @@ export default defineConfig({
       workbox: {
         // The report fonts too, so cycle reports can be made offline
         globPatterns: ["**/*.{js,css,html,ttf}"],
+        // File downloads (see vercel.json) must reach the network, not get the app's page
+        navigateFallbackDenylist: [/^\/exports\//],
         runtimeCaching: [
           {
             // Last-loaded log, maxes and weigh-ins, so the app shows your data with no signal.

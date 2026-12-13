@@ -57,5 +57,9 @@ async function uploadedLink(userId: string, blob: Blob, name: string): Promise<s
   if (signErr) throw new SaveFileError(`Couldn't get a download link (${signErr.message}).`);
   // Only needed for the download itself
   setTimeout(() => void bucket.remove([path]), 5 * 60_000);
-  return data.signedUrl;
+  // Served from the app's own address (vercel.json passes /exports/ to storage): an installed
+  // Firefox web app opens other sites' links in a separate view that shows about:blank
+  if (!import.meta.env.PROD) return data.signedUrl;
+  const signed = new URL(data.signedUrl);
+  return location.origin + signed.pathname.replace(/^\/storage\/v1\/object\/sign\/exports\//, "/exports/") + signed.search;
 }
