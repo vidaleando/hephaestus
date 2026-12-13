@@ -64,7 +64,8 @@ export default function App() {
   useEffect(() => onRootBack(() => toast("To leave Hephaestus, use your phone's Home button.")), [toast]);
   useEffect(() => {
     if (!toastMsg) return;
-    const t = setTimeout(() => setToastMsg(null), 2400);
+    // Longer messages stay up long enough to read
+    const t = setTimeout(() => setToastMsg(null), Math.max(2400, toastMsg.text.length * 70));
     return () => clearTimeout(t);
   }, [toastMsg]);
 

@@ -52,9 +52,9 @@ async function uploadedLink(userId: string, blob: Blob, name: string): Promise<s
   const bucket = supabase.storage.from("exports");
   const path = `${userId}/${name}`;
   const { error } = await bucket.upload(path, blob, { upsert: true, contentType: blob.type });
-  if (error) throw error;
+  if (error) throw new SaveFileError(`Couldn't upload the file for download (${error.message}).`);
   const { data, error: signErr } = await bucket.createSignedUrl(path, 120, { download: name });
-  if (signErr) throw signErr;
+  if (signErr) throw new SaveFileError(`Couldn't get a download link (${signErr.message}).`);
   // Only needed for the download itself
   setTimeout(() => void bucket.remove([path]), 5 * 60_000);
   return data.signedUrl;
