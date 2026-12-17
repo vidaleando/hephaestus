@@ -6,7 +6,7 @@ import italicUrl from "../assets/fonts/Barlow-Italic.ttf?url";
 import regularUrl from "../assets/fonts/Barlow-Regular.ttf?url";
 import semiBoldUrl from "../assets/fonts/Barlow-SemiBold.ttf?url";
 import condensedUrl from "../assets/fonts/BarlowCondensed-Bold.ttf?url";
-import { convert, estimated1RM, fmt, fmtSigned, niceDate, sameExercise } from "./lifting";
+import { convert, estimated1RM, fmt, fmtDuration, fmtSigned, niceDate, sameExercise } from "./lifting";
 import {
   cycleSuggestion,
   DAYS,
@@ -358,7 +358,7 @@ function liftRow(e: Entry, week: ProgrammeWeek): Cells {
     (sets.some((s) => s.amrap) && (e.amrap_reps ?? 0) < sets[sets.length - 1].reps);
   return [
     { content: e.exercise, styles: { fontStyle: "bold" } },
-    sets.map((s) => `${s.percent}% × ${s.reps}${s.amrap ? "+" : ""}`).join(" · "),
+    sets.map((s) => `${s.percent}% × ${s.reps}${s.amrap ? "+" : ""}`).join(" · ") + restLine(e),
     `${fmt(e.weight)} ${e.unit} top set`,
     {
       content: outcome + e1rm,
@@ -369,7 +369,12 @@ function liftRow(e: Entry, week: ProgrammeWeek): Cells {
 
 /** An exercise with a fixed prescription; `last` is the final column (the result or date). */
 function otherRow(e: Entry, last = "Done"): Cells {
-  return [{ content: e.exercise, styles: { fontStyle: "bold" } }, `${e.sets} × ${e.reps}`, weightText(e), last];
+  return [{ content: e.exercise, styles: { fontStyle: "bold" } }, `${e.sets} × ${e.reps}` + restLine(e), weightText(e), last];
+}
+
+/** The rests timed between sets, on a line of their own. */
+function restLine(e: Entry): string {
+  return e.rest_seconds ? `\nRest ${e.rest_seconds.map(fmtDuration).join(" · ")}` : "";
 }
 
 /** Add an exercise's row, with its note (if any) on a row of its own just below it. */

@@ -1,6 +1,7 @@
 import { useMemo, useState, type FocusEvent, type FormEvent } from "react";
 import {
   cleanNotes,
+  cleanRests,
   convert,
   exerciseNames,
   fmt,
@@ -12,9 +13,11 @@ import {
   todayISO,
 } from "../lib/lifting";
 import type { Entry, NewEntry, Unit } from "../lib/types";
+import { useRestTimer } from "../lib/useRestTimer";
 import { EmptyState } from "./EmptyState";
 import { EntryList } from "./EntryList";
 import { NotesField } from "./NotesField";
+import { RestTimer } from "./RestTimer";
 
 interface Props {
   entries: Entry[];
@@ -35,6 +38,8 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
   const [sets, setSets] = useState("3");
   const [date, setDate] = useState(todayISO);
   const [notes, setNotes] = useState("");
+  const [rests, setRests] = useState<number[]>([]);
+  const timer = useRestTimer();
 
   const sorted = useMemo(() => sortEntries(entries), [entries]);
   const names = useMemo(() => exerciseNames(entries), [entries]);
@@ -70,6 +75,7 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
     setReps("");
     setSets("3");
     setNotes("");
+    setRests([]);
     const ok = await onAdd({
       exercise: canonical,
       weight: parseFloat(weight) || 0,
@@ -78,6 +84,7 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
       sets: s,
       performed_on: date || todayISO(),
       notes: cleanNotes(notes),
+      rest_seconds: cleanRests(rests),
     });
     if (ok) toast(`Logged ${canonical}`);
   }
@@ -196,6 +203,8 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
           Date
           <input id="date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
+
+        <RestTimer timer={timer} rests={rests} onChange={setRests} />
 
         <NotesField
           id="log-notes"

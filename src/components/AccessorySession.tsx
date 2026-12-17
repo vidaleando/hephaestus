@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { cleanNotes, fmt, todayISO } from "../lib/lifting";
+import { cleanNotes, cleanRests, fmt, todayISO } from "../lib/lifting";
 import { DELOAD, weekLabel, type Day, type ProgrammeWeek } from "../lib/programme";
 import type { Entry, NewEntry } from "../lib/types";
+import { useRestTimer } from "../lib/useRestTimer";
 import { BackBar } from "./BackBar";
 import { NotesField, PreviousNote } from "./NotesField";
+import { RestTimer } from "./RestTimer";
 
 interface Props {
   name: string;
@@ -40,6 +42,8 @@ export function AccessorySession({
   const [r, setR] = useState(() => String(existing?.reps ?? reps));
   const [s, setS] = useState(() => String(existing?.sets ?? sets));
   const [notes, setNotes] = useState(() => existing?.notes ?? "");
+  const [rests, setRests] = useState<number[]>(() => existing?.rest_seconds ?? []);
+  const timer = useRestTimer();
   const [saving, setSaving] = useState(false);
 
   async function submit(ev: FormEvent) {
@@ -60,6 +64,7 @@ export function AccessorySession({
       set_results: null,
       amrap_reps: null,
       notes: cleanNotes(notes),
+      rest_seconds: cleanRests(rests),
     });
     setSaving(false);
     if (ok) onBack();
@@ -121,6 +126,7 @@ export function AccessorySession({
             />
           </label>
         </div>
+        <RestTimer timer={timer} rests={rests} onChange={setRests} />
         <NotesField id="acc-notes" value={notes} onChange={setNotes} />
         <button className="primary" type="submit" disabled={saving}>
           {existing ? `Update ${name}` : `Save ${name}`}

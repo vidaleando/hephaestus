@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { convert, fmt } from "../lib/lifting";
+import { convert, fmt, fmtDuration } from "../lib/lifting";
 import { weekLabel } from "../lib/programme";
 import type { Entry, Unit } from "../lib/types";
 
@@ -55,6 +55,7 @@ function EntryRow({ entry, unit, isPR, onRemove }: { entry: Entry; unit: Unit; i
             </>
           )}
         </div>
+        {entry.rest_seconds && <div className="nums">Rest {entry.rest_seconds.map(fmtDuration).join(" · ")}</div>}
         {entry.notes && <p className="entry-note">{entry.notes}</p>}
       </div>
       <button

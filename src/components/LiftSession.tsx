@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cleanNotes, fmt, todayISO } from "../lib/lifting";
+import { cleanNotes, cleanRests, fmt, todayISO } from "../lib/lifting";
 import {
   DELOAD,
   setsFor,
@@ -12,8 +12,10 @@ import {
   type ProgrammeWeek,
 } from "../lib/programme";
 import type { Entry, NewEntry } from "../lib/types";
+import { useRestTimer } from "../lib/useRestTimer";
 import { BackBar } from "./BackBar";
 import { NotesField, PreviousNote } from "./NotesField";
+import { RestTimer } from "./RestTimer";
 
 interface Props {
   name: string;
@@ -42,6 +44,8 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
   );
   const [repsDone, setRepsDone] = useState(() => (existing?.amrap_reps != null ? String(existing.amrap_reps) : ""));
   const [notes, setNotes] = useState(() => existing?.notes ?? "");
+  const [rests, setRests] = useState<number[]>(() => existing?.rest_seconds ?? []);
+  const timer = useRestTimer();
   const [saving, setSaving] = useState(false);
 
   const last = sets[sets.length - 1];
@@ -53,6 +57,8 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
   const complete = setsMarked && (!plus || hasReps);
 
   function mark(i: number, made: boolean) {
+    // Finishing a set starts the rest before the next one
+    if (results[i] === null && i < sets.length - 1 && !timer.running) timer.start();
     setResults(results.map((r, j) => (j === i ? made : r)));
   }
 
@@ -76,6 +82,7 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
       set_results: plus ? [...results.map(Boolean), reps >= plus.reps] : results.map(Boolean),
       amrap_reps: plus ? reps : null,
       notes: cleanNotes(notes),
+      rest_seconds: cleanRests(rests),
     });
     setSaving(false);
     if (ok) onBack();
@@ -173,6 +180,8 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
           );
         })}
       </ol>
+
+      <RestTimer timer={timer} rests={rests} onChange={setRests} />
 
       <NotesField id="lift-notes" value={notes} onChange={setNotes} />
 

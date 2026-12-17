@@ -22,6 +22,8 @@ export interface Entry {
   cycle?: number | null;
   /** The user's own notes on this exercise, e.g. how it felt or what to change next time. */
   notes?: string | null;
+  /** Rest before each set after the first, in seconds, as timed with the stopwatch. */
+  rest_seconds?: number[] | null;
 }
 
 export type NewEntry = Omit<Entry, "id" | "created_at">;

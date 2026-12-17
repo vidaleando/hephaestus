@@ -88,6 +88,17 @@ export function personalRecords(entries: Entry[]): Set<string> {
 
 export const NOTES_MAX = 1000;
 
+/** A duration as m:ss, e.g. 2:05. */
+export function fmtDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Rest times as saved: null when none were timed. */
+export function cleanRests(rests: number[]): number[] | null {
+  return rests.length ? rests.slice(0, 50) : null;
+}
+
 /** Trimmed notes, or null when there's nothing worth saving. */
 export function cleanNotes(text: string): string | null {
   const t = text.trim().slice(0, NOTES_MAX);
