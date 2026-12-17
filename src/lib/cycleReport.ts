@@ -27,6 +27,7 @@ import {
   type TrainingMaxes,
   type Week,
 } from "./programme";
+import { daysBetween, fitDated, fitEquation, weeklyChange } from "./regression";
 import type { Entry } from "./types";
 
 export interface ReportInput {
@@ -204,14 +205,18 @@ function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title
   doc.setTextColor(...MUTED);
   doc.text("Est. 1RM (kg), best + set each day", x + w - 4, y + 6, { align: "right" });
 
-  const plot = { x: x + 13, y: y + 11, w: w - 17, h: h - 19 };
+  const plot = { x: x + 13, y: y + 11, w: w - 17, h: h - 25 };
   if (!points.length) {
     doc.setFontSize(9);
     doc.text("No + sets logged yet", plot.x + plot.w / 2, plot.y + plot.h / 2, { align: "center" });
     return;
   }
 
+  const fit = fitDated(points);
+  const first = points[0].date;
+  const last = points[points.length - 1].date;
   const values = points.map((p) => p.value);
+  if (fit) values.push(fit.at(0), fit.at(daysBetween(first, last)));
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const yMin = ticks[0];
   const yMax = ticks[ticks.length - 1];
@@ -245,8 +250,6 @@ function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title
   }
 
   // Date labels: first and last + set
-  const first = points[0].date;
-  const last = points[points.length - 1].date;
   doc.text(shortDate(first), px(first), plot.y + plot.h + 4.5, { align: points.length > 1 ? "left" : "center" });
   if (last !== first) doc.text(shortDate(last), px(last), plot.y + plot.h + 4.5, { align: "right" });
 
@@ -264,6 +267,22 @@ function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title
     doc.setFillColor(...(p.current ? ACCENT : EARLIER));
     doc.circle(px(p.date), py(p.value), p.current ? 0.9 : 0.6, "F");
   }
+
+  // Least-squares trend over every point shown, and its equation
+  if (!fit) return;
+  doc.setDrawColor(...INK);
+  doc.setLineWidth(0.3);
+  doc.setLineDashPattern([1.2, 1], 0);
+  doc.line(px(first), py(fit.at(0)), px(last), py(fit.at(daysBetween(first, last))));
+  const textY = y + h - 3.5;
+  doc.line(x + 4, textY - 1, x + 8.4, textY - 1);
+  doc.setLineDashPattern([], 0);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...INK);
+  const r2 = fit.r2 === null ? "" : `    R² = ${fit.r2.toFixed(2)}`;
+  doc.text(`${fitEquation(fit)}${r2}`, x + 10, textY);
+  doc.setTextColor(...MUTED);
+  doc.text(`${weeklyChange(fit)} kg a week`, x + w - 4, textY, { align: "right" });
 }
 
 /** One chart point per day (the best + set), from the first cycle up to this one. */
@@ -481,8 +500,8 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
 
   // Progression charts, two by two
   const chartW = (CONTENT_W - 6) / 2;
-  const chartH = 56;
-  y = ensureSpace(doc, y, 6 + 2 * chartH + 6);
+  const chartH = 62;
+  y = ensureSpace(doc, y, 6 + 2 * chartH + 30);
   y = heading(doc, "Progression", y);
   doc.setFont("Barlow", "normal");
   doc.setFontSize(7.5);
@@ -500,7 +519,23 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
       chartPoints(input, lift),
     );
   });
-  y += 2 * chartH + 6 + 10;
+  y += 2 * chartH + 6 + 6;
+
+  // How the charts are worked out
+  const methods = [
+    "Each point is the day's best + set as an estimated 1-rep max (Brzycki): y = 36·w / (37 − r) for w kg × r reps (y = w at 1 rep; w·(1 + r/30) from 30 reps).",
+    "Dashed: the least-squares trend line ŷ = a + b·d through every point shown, where d is days since the chart's first point (its left date).",
+    "b = cov(d, y) / var(d) is the change per day (×7 for a week), a = mean(y) − b·mean(d) is the trend on that first day, and R² = 1 − SSres / SStot, the share of the variation the line explains (0 = none, 1 = every point on it).",
+  ];
+  doc.setFont("Barlow", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...MUTED);
+  for (const line of methods) {
+    const wrapped = doc.splitTextToSize(line, CONTENT_W) as string[];
+    doc.text(wrapped, MARGIN, y);
+    y += wrapped.length * 3.3 + 0.8;
+  }
+  y += 6;
 
   // Sessions
   y = ensureSpace(doc, y, 30);

@@ -881,3 +881,21 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .icon-btn.remove { color: var(--pr); }
 .edit-add { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .reset { align-self: center; }
+
+/* Chart trend lines */
+.fit { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; }
+.fit p { margin: 0; }
+.fit-eq { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.fit-key { width: 18px; border-top: 2px dashed var(--muted); }
+.fit-sub { font-size: 13px; color: var(--muted); }
+.math { font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", Georgia, serif; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; }
+.fit-eq .math { font-size: 15px; }
+.fit-math { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.fit-math summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
+.formulas { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 4px; line-height: 1.45; }
+.formulas .math { font-size: 16px; color: var(--ink); }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; }
+.frac > span { padding: 0 3px; line-height: 1.3; }
+.frac > span:first-child { border-bottom: 1px solid currentColor; }
+.bar { text-decoration: overline; }
+.math sub { font-size: 0.7em; }

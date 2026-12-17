@@ -109,6 +109,7 @@ export function BodyView({ weights, unit, onToggleUnit, onAdd, onRemove, toast }
                 label="Body weight"
                 unit={unit}
                 points={rows.map((r) => ({ date: r.measured_on, value: r.shown }))}
+                measure={<>y = the weight you entered for that day, in {unit}</>}
               />
             </div>
           )}

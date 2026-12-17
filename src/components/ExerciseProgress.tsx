@@ -56,6 +56,7 @@ export function ExerciseProgress({ entries, unit }: { entries: Entry[]; unit: Un
               label="Heaviest weight"
               unit={unit}
               points={stats.points.map(([date, value]) => ({ date, value }))}
+              measure={<>y = max(w), the heaviest weight logged for {current} that day</>}
             />
           </div>
         </>

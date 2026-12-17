@@ -17,7 +17,7 @@ import { usePersistentState } from "../lib/usePersistentState";
 import { EmptyState } from "./EmptyState";
 import { Segmented } from "./Segmented";
 import { Stat } from "./Stat";
-import { TrendChart } from "./TrendChart";
+import { Frac, TrendChart } from "./TrendChart";
 
 interface PlusSet {
   id: string;
@@ -102,6 +102,12 @@ export function MainLiftProgress({ entries, maxes, cycle }: { entries: Entry[]; 
                   value: p.e1rm!,
                   detail: `${fmt(p.weight)} kg × ${p.reps}${p.cycle ? ` · Cycle ${p.cycle}` : ""}${p.week ? ` · Week ${p.week}` : ""}`,
                 }))}
+                measure={
+                  <>
+                    y = <Frac top="36·w" bottom="37 − r" /> &nbsp;(Brzycki), from the day's best + set: w kg for r
+                    reps. y = w when r = 1, and w·(1 + r/30) from 30 reps.
+                  </>
+                }
               />
             </div>
           )}
