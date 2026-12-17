@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { loggedCycles, type Programme, type TrainingMaxes } from "../lib/programme";
+import type { TrendModel } from "../lib/regression";
 import { saveFile, SaveFileError } from "../lib/saveFile";
+import { KEYS, readLocal } from "../lib/storage";
 import type { Entry } from "../lib/types";
 
 interface Props {
@@ -23,7 +25,9 @@ export function ReportPanel({ entries, maxes, cycle, programme, toast }: Props) 
     setBusy(true);
     try {
       const { buildCycleReport, reportFileName } = await import("../lib/cycleReport");
-      const blob = await buildCycleReport({ entries, cycle: selected, currentCycle: cycle, maxes, programme });
+      // The trend line last picked on a chart
+      const trend = readLocal<TrendModel>(KEYS.trendModel, "linear");
+      const blob = await buildCycleReport({ entries, cycle: selected, currentCycle: cycle, maxes, programme, trend });
       if (await saveFile(blob, reportFileName(selected))) toast(`Cycle ${selected} report ready`);
     } catch (err) {
       toast(err instanceof SaveFileError ? err.message : "Couldn't create the report. Try again.");
@@ -38,7 +42,7 @@ export function ReportPanel({ entries, maxes, cycle, programme, toast }: Props) 
         <h2>Cycle report</h2>
         <p className="hint">
           {cycles.length
-            ? "A PDF of one cycle: progression charts, every set and rep, and the notes you made."
+            ? "A PDF of one cycle: progression charts with the trend line you picked on the charts, every set and rep, and the notes you made."
             : "Log a session from the Programme tab to get a PDF report of your cycle."}
         </p>
       </div>

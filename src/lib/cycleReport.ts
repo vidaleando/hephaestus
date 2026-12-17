@@ -27,7 +27,7 @@ import {
   type TrainingMaxes,
   type Week,
 } from "./programme";
-import { daysBetween, fitDated, fitEquation, weeklyChange } from "./regression";
+import { daysBetween, fitDated, fitEquation, noFitReason, weeklyChange, type TrendModel } from "./regression";
 import type { Entry } from "./types";
 
 export interface ReportInput {
@@ -37,6 +37,8 @@ export interface ReportInput {
   currentCycle: number;
   maxes: TrainingMaxes;
   programme: Programme;
+  /** The trend line drawn on the charts. */
+  trend: TrendModel;
 }
 
 type RGB = [number, number, number];
@@ -55,6 +57,22 @@ const MARGIN = 15;
 const CONTENT_W = PAGE_W - 2 * MARGIN;
 
 const WEEKS: ProgrammeWeek[] = [1, 2, 3, DELOAD];
+
+/** How each trend is fitted, in words and formulas the PDF font can set. d is days since the chart's first point. */
+const TREND_METHODS: Record<TrendModel, string[]> = {
+  linear: [
+    "Dashed: the least-squares straight line ŷ = a + b·d through every point shown, where d is days since the chart's first point (its left date).",
+    "b = cov(d, y) / var(d) is the change per day (×7 for a week), and a = mean(y) − b·mean(d) is the trend on that first day.",
+  ],
+  exponential: [
+    "Dashed: the exponential trend ŷ = a·e^(b·d) through every point shown, where d is days since the chart's first point (its left date).",
+    "It's a least-squares straight line through ln y: b = cov(d, ln y) / var(d) and a = e^(mean(ln y) − b·mean(d)), the trend on that first day. It grows (e^(7b) − 1) × 100% a week.",
+  ],
+  logistic: [
+    "Dashed: the logistic trend ŷ = K / (1 + e^(−r·(d − d0))) through every point shown, where d is days since the chart's first point (its left date).",
+    "K is the ceiling it levels off at, r how quickly it gets there, and d0 the day it's halfway. They're found step by step (Levenberg–Marquardt) to make the sum of (y − ŷ)² as small as possible. The weekly change is its slope r·ŷ·(1 − ŷ/K) × 7 at the latest point. When K is far above the points (over 1.5 × the highest), they aren't levelling off yet and K says little.",
+  ],
+};
 
 export function reportFileName(cycle: number): string {
   return `hephaestus-cycle-${cycle}.pdf`;
@@ -191,7 +209,16 @@ interface ChartPoint {
 }
 
 /** Estimated 1RM over time for one lift, with this cycle's stretch shaded and its points highlighted. */
-function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title: string, points: ChartPoint[]) {
+function drawChart(
+  doc: jsPDF,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  title: string,
+  points: ChartPoint[],
+  model: TrendModel,
+) {
   doc.setDrawColor(...LINE);
   doc.setLineWidth(0.25);
   doc.roundedRect(x, y, w, h, 2, 2, "S");
@@ -205,18 +232,20 @@ function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title
   doc.setTextColor(...MUTED);
   doc.text("Est. 1RM (kg), best + set each day", x + w - 4, y + 6, { align: "right" });
 
-  const plot = { x: x + 13, y: y + 11, w: w - 17, h: h - 25 };
+  const plot = { x: x + 13, y: y + 11, w: w - 17, h: h - 29 };
   if (!points.length) {
     doc.setFontSize(9);
     doc.text("No + sets logged yet", plot.x + plot.w / 2, plot.y + plot.h / 2, { align: "center" });
     return;
   }
 
-  const fit = fitDated(points);
+  const fit = fitDated(points, model);
   const first = points[0].date;
   const last = points[points.length - 1].date;
-  const values = points.map((p) => p.value);
-  if (fit) values.push(fit.at(0), fit.at(daysBetween(first, last)));
+  const span = daysBetween(first, last);
+  // The trend's path, as short straight pieces
+  const curve = fit ? Array.from({ length: 41 }, (_, i) => ({ d: (span * i) / 40, v: fit.at((span * i) / 40) })) : [];
+  const values = [...points.map((p) => p.value), ...curve.map((c) => c.v)];
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const yMin = ticks[0];
   const yMax = ticks[ticks.length - 1];
@@ -269,20 +298,29 @@ function drawChart(doc: jsPDF, x: number, y: number, w: number, h: number, title
   }
 
   // Least-squares trend over every point shown, and its equation
-  if (!fit) return;
+  const textY = y + h - 7.5;
+  doc.setFontSize(7.5);
+  if (!fit) {
+    doc.setTextColor(...MUTED);
+    doc.text(noFitReason(model, points), x + 4, textY);
+    return;
+  }
+  const dayX = (d: number) => plot.x + ((dayNumber(first) + d - tMin) / (tMax - tMin)) * plot.w;
   doc.setDrawColor(...INK);
   doc.setLineWidth(0.3);
   doc.setLineDashPattern([1.2, 1], 0);
-  doc.line(px(first), py(fit.at(0)), px(last), py(fit.at(daysBetween(first, last))));
-  const textY = y + h - 3.5;
+  doc.lines(
+    curve.slice(1).map((c, i) => [dayX(c.d) - dayX(curve[i].d), py(c.v) - py(curve[i].v)]),
+    dayX(0),
+    py(curve[0].v),
+  );
   doc.line(x + 4, textY - 1, x + 8.4, textY - 1);
   doc.setLineDashPattern([], 0);
-  doc.setFontSize(7.5);
   doc.setTextColor(...INK);
   const r2 = fit.r2 === null ? "" : `    R² = ${fit.r2.toFixed(2)}`;
   doc.text(`${fitEquation(fit)}${r2}`, x + 10, textY);
   doc.setTextColor(...MUTED);
-  doc.text(`${weeklyChange(fit)} kg a week`, x + w - 4, textY, { align: "right" });
+  doc.text(weeklyChange(fit, "kg"), x + 10, textY + 3.6);
 }
 
 /** One chart point per day (the best + set), from the first cycle up to this one. */
@@ -500,7 +538,7 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
 
   // Progression charts, two by two
   const chartW = (CONTENT_W - 6) / 2;
-  const chartH = 62;
+  const chartH = 66;
   y = ensureSpace(doc, y, 6 + 2 * chartH + 30);
   y = heading(doc, "Progression", y);
   doc.setFont("Barlow", "normal");
@@ -517,6 +555,7 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
       chartH,
       LIFT_NAMES[lift],
       chartPoints(input, lift),
+      input.trend,
     );
   });
   y += 2 * chartH + 6 + 6;
@@ -524,8 +563,8 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
   // How the charts are worked out
   const methods = [
     "Each point is the day's best + set as an estimated 1-rep max (Brzycki): y = 36·w / (37 − r) for w kg × r reps (y = w at 1 rep; w·(1 + r/30) from 30 reps).",
-    "Dashed: the least-squares trend line ŷ = a + b·d through every point shown, where d is days since the chart's first point (its left date).",
-    "b = cov(d, y) / var(d) is the change per day (×7 for a week), a = mean(y) − b·mean(d) is the trend on that first day, and R² = 1 − SSres / SStot, the share of the variation the line explains (0 = none, 1 = every point on it).",
+    ...TREND_METHODS[input.trend],
+    "R² = 1 − SSres / SStot: the share of the variation the trend explains, from 0 (no better than the average) to 1 (every point on it).",
   ];
   doc.setFont("Barlow", "normal");
   doc.setFontSize(7.5);

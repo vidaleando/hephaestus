@@ -32,4 +32,5 @@ export const KEYS = {
   installDismissed: "hephaestus.installDismissed",
   restStartedAt: "hephaestus.restStartedAt",
   programme: "hephaestus.programme",
+  trendModel: "hephaestus.trendModel",
 } as const;
