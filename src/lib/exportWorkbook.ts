@@ -5,7 +5,7 @@
 import type { Cell, Worksheet } from "exceljs";
 import { convert, estimated1RM, sameExercise, todayISO } from "./lifting";
 import {
-  DAYS,
+  DAY_LIST,
   DELOAD,
   entryCycle,
   LIFT_NAMES,
@@ -14,6 +14,7 @@ import {
   WEEK_SETS,
   type Day,
   type Lift,
+  type Programme,
   type TrainingMaxes,
   type Week,
 } from "./programme";
@@ -24,6 +25,7 @@ interface ExportInput {
   maxes: TrainingMaxes;
   /** The current cycle; the 531 sheet shows this cycle's sessions. */
   cycle: number;
+  programme: Programme;
   weights: Bodyweight[];
   unit: Unit;
 }
@@ -51,7 +53,7 @@ function bold(ws: Worksheet, ...addresses: string[]) {
 
 const floor25 = (n: number) => 2.5 * Math.floor(n / 2.5);
 
-export async function buildWorkbook({ entries, maxes, cycle, weights, unit }: ExportInput): Promise<Blob> {
+export async function buildWorkbook({ entries, maxes, cycle, programme, weights, unit }: ExportInput): Promise<Blob> {
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = "Hephaestus";
@@ -59,7 +61,7 @@ export async function buildWorkbook({ entries, maxes, cycle, weights, unit }: Ex
   wb.calcProperties.fullCalcOnLoad = true;
 
   build531Sheet(wb.addWorksheet("531"), entries, maxes, cycle);
-  buildProgramSheet(wb.addWorksheet("Program"));
+  buildProgramSheet(wb.addWorksheet("Program"), programme);
   buildArchiveSheet(wb.addWorksheet("531 Archive"), entries);
   buildAssistanceSheet(wb.addWorksheet("Assistance Archive"), entries);
   buildBodyweightSheet(wb.addWorksheet("Bodyweight"), weights, unit);
@@ -230,9 +232,9 @@ function build531Sheet(ws: Worksheet, entries: Entry[], maxes: TrainingMaxes, cy
 }
 
 /** The programme's three days, as in the original Program sheet. */
-function buildProgramSheet(ws: Worksheet) {
+function buildProgramSheet(ws: Worksheet, programme: Programme) {
   const DAY_COL: Record<Day, number> = { 1: 2, 2: 7, 3: 12 };
-  for (const day of [1, 2, 3] as Day[]) {
+  for (const day of DAY_LIST) {
     const c = DAY_COL[day];
     ws.getCell(3, c).value = `Day ${day}`;
     ws.getCell(3, c).font = { bold: true };
@@ -240,7 +242,7 @@ function buildProgramSheet(ws: Worksheet) {
       ws.getCell(4, c + i).value = h;
       ws.getCell(4, c + i).font = { bold: true };
     });
-    DAYS[day].forEach((item, i) => {
+    programme[day].forEach((item, i) => {
       const row = 5 + i;
       ws.getCell(row, c).value = item.name;
       if (item.kind === "531") {

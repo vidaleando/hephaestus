@@ -31,4 +31,5 @@ export const KEYS = {
   progressLift: "hephaestus.progressLift",
   installDismissed: "hephaestus.installDismissed",
   restStartedAt: "hephaestus.restStartedAt",
+  programme: "hephaestus.programme",
 } as const;

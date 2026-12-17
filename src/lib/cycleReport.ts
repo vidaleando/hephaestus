@@ -9,7 +9,7 @@ import condensedUrl from "../assets/fonts/BarlowCondensed-Bold.ttf?url";
 import { convert, estimated1RM, fmt, fmtDuration, fmtSigned, niceDate, sameExercise } from "./lifting";
 import {
   cycleSuggestion,
-  DAYS,
+  DAY_LIST,
   DELOAD,
   entryCycle,
   LIFT_NAMES,
@@ -22,6 +22,7 @@ import {
   weekLabel,
   type Day,
   type Lift,
+  type Programme,
   type ProgrammeWeek,
   type TrainingMaxes,
   type Week,
@@ -34,6 +35,7 @@ export interface ReportInput {
   /** The cycle in progress, whose maxes are the ones saved now. */
   currentCycle: number;
   maxes: TrainingMaxes;
+  programme: Programme;
 }
 
 type RGB = [number, number, number];
@@ -52,7 +54,6 @@ const MARGIN = 15;
 const CONTENT_W = PAGE_W - 2 * MARGIN;
 
 const WEEKS: ProgrammeWeek[] = [1, 2, 3, DELOAD];
-const DAY_LIST: Day[] = [1, 2, 3];
 
 export function reportFileName(cycle: number): string {
   return `hephaestus-cycle-${cycle}.pdf`;
@@ -401,10 +402,10 @@ function addRow(rows: RowInput[], cells: Cells, e: Entry) {
 }
 
 /** Entries of one session, in programme order; the latest of each exercise if it was logged twice. */
-function sessionEntries(entries: Entry[], day: Day): Entry[] {
+function sessionEntries(programme: Programme, entries: Entry[], day: Day): Entry[] {
   const latest = new Map<string, Entry>();
   for (const e of [...entries].sort(byLogged)) latest.set(e.exercise.trim().toLowerCase(), e);
-  const order = DAYS[day].map((i) => i.name.toLowerCase());
+  const order = programme[day].map((i) => i.name.toLowerCase());
   const rank = (e: Entry) => {
     const i = order.indexOf(e.exercise.trim().toLowerCase());
     return i < 0 ? order.length : i;
@@ -457,8 +458,9 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
   doc.text(`CYCLE ${cycle} REPORT`, MARGIN, y);
   y += 7;
 
-  const done = SESSIONS.filter((s) => sessionDone(entries, cycle, s.week, s.day)).length;
-  const deloadDays = DAY_LIST.filter((d) => sessionDone(entries, cycle, DELOAD, d)).length;
+  const { programme } = input;
+  const done = SESSIONS.filter((s) => sessionDone(programme, entries, cycle, s.week, s.day)).length;
+  const deloadDays = DAY_LIST.filter((d) => sessionDone(programme, entries, cycle, DELOAD, d)).length;
   const hasDeload = mine.some((e) => e.program_week === DELOAD);
   const facts = [
     dateSpan(mine),
@@ -508,7 +510,7 @@ export async function buildCycleReport(input: ReportInput): Promise<Blob> {
       const session = mine.filter((e) => e.program_week === week && e.program_day === day);
       if (!session.length) continue;
       const rows: RowInput[] = [];
-      for (const e of sessionEntries(session, day)) {
+      for (const e of sessionEntries(programme, session, day)) {
         addRow(rows, e.set_results ? liftRow(e, week) : otherRow(e), e);
       }
       y = sessionTable(doc, `${weekLabel(week)} · Day ${day}  —  ${dateSpan(session)}`, rows, y);

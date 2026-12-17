@@ -1,4 +1,4 @@
-import type { TrainingMaxes } from "../lib/programme";
+import type { Programme, TrainingMaxes } from "../lib/programme";
 import { KEYS } from "../lib/storage";
 import type { Bodyweight, Entry, Unit } from "../lib/types";
 import { usePersistentState } from "../lib/usePersistentState";
@@ -22,13 +22,14 @@ interface Props {
   unit: Unit;
   maxes: TrainingMaxes;
   cycle: number;
+  programme: Programme;
   weights: Bodyweight[];
   prs: Set<string>;
   onRemove: (id: string) => void;
   toast: (message: string) => void;
 }
 
-export function ProgressView({ entries, unit, maxes, cycle, weights, prs, onRemove, toast }: Props) {
+export function ProgressView({ entries, unit, maxes, cycle, programme, weights, prs, onRemove, toast }: Props) {
   const [mode, setMode] = usePersistentState<Mode>(KEYS.progressMode, "531");
   return (
     <section className="view">
@@ -40,8 +41,16 @@ export function ProgressView({ entries, unit, maxes, cycle, weights, prs, onRemo
       ) : (
         <ExerciseProgress entries={entries} unit={unit} />
       )}
-      <ReportPanel entries={entries} maxes={maxes} cycle={cycle} toast={toast} />
-      <ExportPanel entries={entries} maxes={maxes} cycle={cycle} weights={weights} unit={unit} toast={toast} />
+      <ReportPanel entries={entries} maxes={maxes} cycle={cycle} programme={programme} toast={toast} />
+      <ExportPanel
+        entries={entries}
+        maxes={maxes}
+        cycle={cycle}
+        programme={programme}
+        weights={weights}
+        unit={unit}
+        toast={toast}
+      />
     </section>
   );
 }

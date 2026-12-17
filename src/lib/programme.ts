@@ -1,4 +1,5 @@
-// The 5/3/1 Hybrid programme from "531 Diego.xlsx": three weeks, three days.
+// The 5/3/1 Hybrid programme from "531 Diego.xlsx": three weeks, three days. Each person can
+// change the exercises on each day; DEFAULT_PROGRAMME is where everyone starts.
 
 export type Lift = "squat" | "bench" | "deadlift" | "ohp";
 export type Week = 1 | 2 | 3;
@@ -46,8 +47,16 @@ export const WEEK_SETS: Record<Week, MainSet[]> = {
 
 export type ProgrammeItem =
   | { kind: "531"; lift: Lift; name: string }
-  /** `weight` in kg; 0 means bodyweight. */
-  | { kind: "fixed"; name: string; reps: number; sets: number; weight: number };
+  /**
+   * `weight` in kg; 0 means bodyweight. `since` (ISO time) is when these numbers were last
+   * edited: logs from before then no longer set what to do next.
+   */
+  | { kind: "fixed"; name: string; reps: number; sets: number; weight: number; since?: string };
+
+export type FixedItem = Extract<ProgrammeItem, { kind: "fixed" }>;
+
+/** The exercises on each of the three days, in order. */
+export type Programme = Record<Day, ProgrammeItem[]>;
 
 const main = (lift: Lift): ProgrammeItem => ({ kind: "531", lift, name: LIFT_NAMES[lift] });
 const fixed = (name: string, reps: number, sets: number, weight: number): ProgrammeItem => ({
@@ -58,7 +67,7 @@ const fixed = (name: string, reps: number, sets: number, weight: number): Progra
   weight,
 });
 
-export const DAYS: Record<Day, ProgrammeItem[]> = {
+export const DEFAULT_PROGRAMME: Programme = {
   1: [
     main("squat"),
     main("ohp"),
@@ -81,6 +90,46 @@ export const DAYS: Record<Day, ProgrammeItem[]> = {
     fixed("BB curls", 15, 3, 25),
   ],
 };
+
+export const DAY_LIST: Day[] = [1, 2, 3];
+
+/** Most exercises on one day, and the longest exercise name. */
+export const MAX_ITEMS = 15;
+export const MAX_NAME = 60;
+
+/** A programme read back from storage, or null if it isn't one. */
+export function parseProgramme(value: unknown): Programme | null {
+  if (!value || typeof value !== "object") return null;
+  const out = {} as Programme;
+  for (const day of DAY_LIST) {
+    const items = (value as Record<string, unknown>)[day];
+    if (!Array.isArray(items) || items.length > MAX_ITEMS) return null;
+    out[day] = [];
+    for (const raw of items as Record<string, unknown>[]) {
+      if (raw?.kind === "531" && LIFTS.includes(raw.lift as Lift)) {
+        out[day].push(main(raw.lift as Lift));
+      } else if (
+        raw?.kind === "fixed" &&
+        typeof raw.name === "string" &&
+        raw.name.trim() &&
+        [raw.reps, raw.sets, raw.weight].every((n) => typeof n === "number" && n >= 0)
+      ) {
+        const item: FixedItem = { kind: "fixed", name: raw.name.trim(), reps: raw.reps as number, sets: raw.sets as number, weight: raw.weight as number };
+        if (typeof raw.since === "string") item.since = raw.since;
+        out[day].push(item);
+      } else {
+        return null;
+      }
+    }
+  }
+  return out;
+}
+
+/** What a day is called in the week and day pickers: its 5/3/1 lifts, or its first exercise. */
+export function dayHint(items: ProgrammeItem[]): string {
+  const lifts = items.filter((i) => i.kind === "531").map((i) => i.name);
+  return lifts.length ? lifts.join(" · ") : (items[0]?.name ?? "Empty");
+}
 
 // ---- Deload ----
 
@@ -216,21 +265,30 @@ export function findSessionEntry<T extends CycleEntry>(
     .pop();
 }
 
-/** A session counts as done once all of its 5/3/1 lifts are logged. */
-export function sessionDone(entries: CycleEntry[], cycle: number, week: ProgrammeWeek, day: Day): boolean {
-  return DAYS[day]
-    .filter((i) => i.kind === "531")
-    .every((i) => findSessionEntry(entries, cycle, week, day, i.name)?.set_results);
+/**
+ * A session counts as done once all of its 5/3/1 lifts are logged, or, on a day without one,
+ * all of its exercises.
+ */
+export function sessionDone(
+  programme: Programme,
+  entries: CycleEntry[],
+  cycle: number,
+  week: ProgrammeWeek,
+  day: Day,
+): boolean {
+  const lifts = programme[day].filter((i) => i.kind === "531");
+  if (lifts.length) return lifts.every((i) => findSessionEntry(entries, cycle, week, day, i.name)?.set_results);
+  return programme[day].every((i) => findSessionEntry(entries, cycle, week, day, i.name));
 }
 
 /** The first deload day not yet done, or null once all three are. */
-export function nextDeloadDay(entries: CycleEntry[], cycle: number): Day | null {
-  return ([1, 2, 3] as Day[]).find((d) => !sessionDone(entries, cycle, DELOAD, d)) ?? null;
+export function nextDeloadDay(programme: Programme, entries: CycleEntry[], cycle: number): Day | null {
+  return DAY_LIST.find((d) => !sessionDone(programme, entries, cycle, DELOAD, d)) ?? null;
 }
 
 /** The first session of the cycle's three working weeks that isn't done yet, or null when they all are. */
-export function nextSession(entries: CycleEntry[], cycle: number): { week: Week; day: Day } | null {
-  return SESSIONS.find((s) => !sessionDone(entries, cycle, s.week, s.day)) ?? null;
+export function nextSession(programme: Programme, entries: CycleEntry[], cycle: number): { week: Week; day: Day } | null {
+  return SESSIONS.find((s) => !sessionDone(programme, entries, cycle, s.week, s.day)) ?? null;
 }
 
 /** The latest + set per week of one lift within a cycle, for the next-cycle suggestion. */
@@ -266,11 +324,12 @@ export interface Prescription {
  * What to do for a fixed-prescription exercise: whatever was last logged for it on this
  * programme day (so a weight you raise carries forward), or the programme's numbers until then.
  * Matched per day because the same exercise can differ between days (DB row: 15 vs 22.5 kg).
+ * Editing the exercise's numbers in the programme resets this until it's logged again.
  */
 export function currentPrescription(
   entries: (CycleEntry & { weight: number; unit: string; reps: number; sets: number })[],
   day: Day,
-  item: Extract<ProgrammeItem, { kind: "fixed" }>,
+  item: FixedItem,
 ): Prescription {
   const name = item.name.trim().toLowerCase();
   const last = entries
@@ -280,6 +339,7 @@ export function currentPrescription(
         e.program_day === day &&
         e.program_week !== DELOAD &&
         !e.set_results &&
+        (!item.since || e.created_at > item.since) &&
         e.exercise.trim().toLowerCase() === name,
     )
     .sort((a, b) =>

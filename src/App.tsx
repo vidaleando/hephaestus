@@ -15,6 +15,7 @@ import { signOut, useAuth } from "./lib/useAuth";
 import { useBodyweights } from "./lib/useBodyweights";
 import { onRootBack, useBackButton } from "./lib/useBackButton";
 import { useEntries } from "./lib/useEntries";
+import { useProgramme } from "./lib/useProgramme";
 import { useSync } from "./lib/useSync";
 import { useTrainingMaxes } from "./lib/useTrainingMaxes";
 import { usePersistentState } from "./lib/usePersistentState";
@@ -79,6 +80,7 @@ export default function App() {
     startNextCycle,
     startDeload,
   } = useTrainingMaxes(userId, toast);
+  const { programme, loading: programmeLoading, save: saveProgramme } = useProgramme(userId, toast);
   const { weights, loading: weightsLoading, add: addWeight, remove: removeWeight } = useBodyweights(userId, toast);
   const prs = useMemo(() => personalRecords(entries), [entries]);
 
@@ -101,7 +103,7 @@ export default function App() {
         : "Offline";
 
   const needsSignIn = supabase !== null && !authLoading && !session && !deviceOnly;
-  const busy = authLoading || loading || maxesLoading || weightsLoading;
+  const busy = authLoading || loading || maxesLoading || programmeLoading || weightsLoading;
 
   function show(next: Tab) {
     setTab(next);
@@ -147,6 +149,8 @@ export default function App() {
                 entries={entries}
                 maxes={maxes}
                 cycle={cycle}
+                programme={programme}
+                onSaveProgramme={saveProgramme}
                 onSaveMaxes={saveMaxes}
                 onStartCycle={startNextCycle}
                 onStartDeload={startDeload}
@@ -191,6 +195,7 @@ export default function App() {
                   unit={unit}
                   maxes={maxes}
                   cycle={cycle.number}
+                  programme={programme}
                   weights={weights}
                   prs={prs}
                   onRemove={remove}

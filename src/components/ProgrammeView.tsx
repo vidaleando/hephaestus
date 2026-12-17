@@ -2,7 +2,9 @@ import { useState } from "react";
 import { fmt, niceDate, previousNote, todayISO } from "../lib/lifting";
 import {
   currentPrescription,
-  DAYS,
+  dayHint,
+  DAY_LIST,
+  DEFAULT_PROGRAMME,
   DELOAD,
   deloadPrescription,
   findSessionEntry,
@@ -15,6 +17,7 @@ import {
   setWeight,
   weekLabel,
   type Day,
+  type Programme,
   type ProgrammeItem,
   type ProgrammeWeek,
   type TrainingMaxes,
@@ -29,12 +32,15 @@ import { AccessorySession } from "./AccessorySession";
 import { CycleStart } from "./CycleStart";
 import { LiftSession } from "./LiftSession";
 import { MaxesEditor } from "./MaxesEditor";
+import { ProgrammeEditor } from "./ProgrammeEditor";
 import { Segmented } from "./Segmented";
 
 interface Props {
   entries: Entry[];
   maxes: TrainingMaxes;
   cycle: Cycle;
+  programme: Programme;
+  onSaveProgramme: (programme: Programme) => Promise<boolean>;
   onSaveMaxes: (maxes: TrainingMaxes) => Promise<boolean>;
   onStartCycle: (maxes: TrainingMaxes) => Promise<boolean>;
   onStartDeload: () => Promise<boolean>;
@@ -43,17 +49,21 @@ interface Props {
   toast: (message: string) => void;
 }
 
-type Screen = { name: "list" } | { name: "item"; index: number } | { name: "maxes" } | { name: "cycle" };
+type Screen =
+  | { name: "list" }
+  | { name: "item"; index: number }
+  | { name: "maxes" }
+  | { name: "cycle" }
+  | { name: "edit" };
 
 const WEEK_HINTS: Record<Week, string> = { 1: "5s", 2: "3s", 3: "5/3/1" };
-const DAY_HINTS = Object.fromEntries(
-  ([1, 2, 3] as Day[]).map((d) => [d, DAYS[d].filter((i) => i.kind === "531").map((i) => i.name).join(" · ")]),
-) as Record<Day, string>;
 
 export function ProgrammeView({
   entries,
   maxes,
   cycle,
+  programme,
+  onSaveProgramme,
   onSaveMaxes,
   onStartCycle,
   onStartDeload,
@@ -67,30 +77,31 @@ export function ProgrammeView({
 
   // The deload week only exists once this cycle has gone into it
   const week: ProgrammeWeek = storedWeek === DELOAD && !cycle.deload ? 1 : storedWeek;
-  const items = DAYS[day];
+  const items = programme[day];
+  const done = (w: ProgrammeWeek, d: Day) => sessionDone(programme, entries, cycle.number, w, d);
   const logged = (item: ProgrammeItem) => findSessionEntry(entries, cycle.number, week, day, item.name);
-  const workingNext = nextSession(entries, cycle.number);
-  const deloadNext = cycle.deload ? nextDeloadDay(entries, cycle.number) : null;
+  const workingNext = nextSession(programme, entries, cycle.number);
+  const deloadNext = cycle.deload ? nextDeloadDay(programme, entries, cycle.number) : null;
   const next: { week: ProgrammeWeek; day: Day } | null = cycle.deload
     ? deloadNext
       ? { week: DELOAD, day: deloadNext }
       : null
     : workingNext;
-  const doneCount = SESSIONS.filter((x) => sessionDone(entries, cycle.number, x.week, x.day)).length;
-  const deloadDone = ([1, 2, 3] as Day[]).filter((d) => sessionDone(entries, cycle.number, DELOAD, d)).length;
+  const doneCount = SESSIONS.filter((x) => done(x.week, x.day)).length;
+  const deloadDone = DAY_LIST.filter((d) => done(DELOAD, d)).length;
 
   const weekOptions: { value: ProgrammeWeek; label: string; hint: string }[] = ([1, 2, 3] as Week[]).map((w) => ({
     value: w,
     label: `Week ${w}`,
-    hint: ([1, 2, 3] as Day[]).every((d) => sessionDone(entries, cycle.number, w, d)) ? "Done ✓" : WEEK_HINTS[w],
+    hint: DAY_LIST.every((d) => done(w, d)) ? "Done ✓" : WEEK_HINTS[w],
   }));
   if (cycle.deload) {
     weekOptions.push({ value: DELOAD, label: "Deload", hint: deloadNext === null ? "Done ✓" : "Recover" });
   }
-  const dayOptions = ([1, 2, 3] as Day[]).map((d) => ({
+  const dayOptions = DAY_LIST.map((d) => ({
     value: d,
     label: `Day ${d}`,
-    hint: sessionDone(entries, cycle.number, week, d) ? `${DAY_HINTS[d]} ✓` : DAY_HINTS[d],
+    hint: done(week, d) ? `${dayHint(programme[d])} ✓` : dayHint(programme[d]),
   }));
 
   function goTo(w: ProgrammeWeek, d: Day) {
@@ -123,6 +134,22 @@ export function ProgrammeView({
     return ok;
   };
 
+  if (screen.name === "edit") {
+    return (
+      <ProgrammeEditor
+        day={day}
+        items={items}
+        defaults={DEFAULT_PROGRAMME[day]}
+        onSave={async (next) => {
+          const ok = await onSaveProgramme({ ...programme, [day]: next });
+          if (ok) toast(`Day ${day} saved`);
+          return ok;
+        }}
+        onBack={back}
+      />
+    );
+  }
+
   if (screen.name === "maxes") {
     return <MaxesEditor maxes={maxes} onSave={saveMaxes} onBack={back} />;
   }
@@ -147,8 +174,8 @@ export function ProgrammeView({
     );
   }
 
-  if (screen.name === "item") {
-    const item = items[screen.index];
+  const item = screen.name === "item" ? items[screen.index] : undefined;
+  if (item) {
     const existing = logged(item);
     const lastNote = previousNote(entries, item.name, {
       excludeId: existing?.id,
@@ -157,7 +184,7 @@ export function ProgrammeView({
     if (item.kind === "531" && maxes[item.lift] != null) {
       return (
         <LiftSession
-          key={`${week}-${day}-${screen.index}`}
+          key={`${week}-${day}-${item.name}`}
           name={item.name}
           lift={item.lift}
           week={week}
@@ -175,7 +202,7 @@ export function ProgrammeView({
       const now = week === DELOAD ? deloadPrescription(usual) : usual;
       return (
         <AccessorySession
-          key={`${week}-${day}-${screen.index}`}
+          key={`${week}-${day}-${item.name}`}
           name={item.name}
           reps={now.reps}
           sets={now.sets}
@@ -264,32 +291,39 @@ export function ProgrammeView({
         <h2>
           {weekLabel(week)} · Day {day}
         </h2>
-        <div className="list">
-          {items.map((item, index) => {
-            const done = logged(item);
-            const locked = item.kind === "531" && maxes[item.lift] == null;
-            return (
-              <button
-                key={index}
-                type="button"
-                className="row plan-row"
-                onClick={() => setScreen(locked ? { name: "maxes" } : { name: "item", index })}
-              >
-                <div className="main">
-                  <div className="ex">
-                    {item.name}
-                    {item.kind === "531" && <span className="tag">5/3/1</span>}
+        {items.length === 0 ? (
+          <p className="empty">No exercises on this day. Edit the day to add some.</p>
+        ) : (
+          <div className="list">
+            {items.map((item, index) => {
+              const entry = logged(item);
+              const locked = item.kind === "531" && maxes[item.lift] == null;
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  className="row plan-row"
+                  onClick={() => setScreen(locked ? { name: "maxes" } : { name: "item", index })}
+                >
+                  <div className="main">
+                    <div className="ex">
+                      {item.name}
+                      {item.kind === "531" && <span className="tag">5/3/1</span>}
+                    </div>
+                    <div className="nums">{describe(item, week, day, maxes, entries)}</div>
                   </div>
-                  <div className="nums">{describe(item, week, day, maxes, entries)}</div>
-                </div>
-                {done ? <DoneBadge entry={done} /> : <span className="chev" aria-hidden="true">›</span>}
-              </button>
-            );
-          })}
-        </div>
+                  {entry ? <DoneBadge entry={entry} /> : <span className="chev" aria-hidden="true">›</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="footer-links">
+        <button type="button" className="link" onClick={() => setScreen({ name: "edit" })}>
+          Edit Day {day} exercises
+        </button>
         <button type="button" className="link" onClick={() => setScreen({ name: "maxes" })}>
           Edit 1-rep maxes
         </button>
