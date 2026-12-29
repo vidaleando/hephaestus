@@ -3,6 +3,7 @@ import { cleanNotes, cleanRests, fmt, todayISO } from "../lib/lifting";
 import { DELOAD, weekLabel, type Day, type ProgrammeWeek } from "../lib/programme";
 import type { Entry, NewEntry } from "../lib/types";
 import { useRestTimer } from "../lib/useRestTimer";
+import { useWakeLock } from "../lib/useWakeLock";
 import { BackBar } from "./BackBar";
 import { NotesField, PreviousNote } from "./NotesField";
 import { RestTimer } from "./RestTimer";
@@ -44,6 +45,8 @@ export function AccessorySession({
   const [notes, setNotes] = useState(() => existing?.notes ?? "");
   const [rests, setRests] = useState<number[]>(() => existing?.rest_seconds ?? []);
   const timer = useRestTimer();
+  // The phone stays awake between sets
+  useWakeLock(true);
   const [saving, setSaving] = useState(false);
 
   async function submit(ev: FormEvent) {

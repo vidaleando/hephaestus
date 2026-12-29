@@ -137,5 +137,8 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
   /** Go into the deload week at the end of this cycle. */
   const startDeload = useCallback(() => persist(maxes, { ...cycle, deload: true }), [persist, maxes, cycle]);
 
-  return { maxes, cycle, loading, save, startNextCycle, startDeload };
+  /** Replace the maxes and cycle, when restoring a backup. */
+  const restore = persist;
+
+  return { maxes, cycle, loading, save, startNextCycle, startDeload, restore };
 }

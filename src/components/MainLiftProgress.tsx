@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { convert, estimated1RM, fmt, fmtSigned, niceDate, sameExercise } from "../lib/lifting";
+import { convert, estimated1RM, fmt, fmtSigned, markRecords, niceDate, sameExercise } from "../lib/lifting";
 import {
   cyclePlusSets,
   cycleSuggestion,
@@ -12,11 +12,13 @@ import {
   type Week,
 } from "../lib/programme";
 import { KEYS } from "../lib/storage";
-import type { Entry } from "../lib/types";
+import { bodyweightOn } from "../lib/strength";
+import type { Bodyweight, Entry } from "../lib/types";
 import { usePersistentState } from "../lib/usePersistentState";
 import { EmptyState } from "./EmptyState";
 import { Segmented } from "./Segmented";
 import { Stat } from "./Stat";
+import { StrengthScore } from "./StrengthScore";
 import { Frac, TrendChart } from "./TrendChart";
 
 interface PlusSet {
@@ -34,9 +36,19 @@ interface PlusSet {
 
 const LIFT_OPTIONS = LIFTS.map((l) => ({ value: l, label: LIFT_NAMES[l] }));
 
+interface Props {
+  entries: Entry[];
+  maxes: TrainingMaxes;
+  cycle: number;
+  weights: Bodyweight[];
+}
+
 /** The spreadsheet's "531 Archive": every + set of a main lift, its estimated 1RM, and what it suggests. */
-export function MainLiftProgress({ entries, maxes, cycle }: { entries: Entry[]; maxes: TrainingMaxes; cycle: number }) {
+export function MainLiftProgress({ entries, maxes, cycle, weights }: Props) {
   const [lift, setLift] = usePersistentState<Lift>(KEYS.progressLift, "squat");
+  // The chart in kg, or as a share of body weight
+  const [view, setView] = usePersistentState<"kg" | "bw">(KEYS.strengthView, "kg");
+  const relative = view === "bw" && weights.length > 0;
 
   const plusSets = useMemo<PlusSet[]>(
     () =>
@@ -71,6 +83,22 @@ export function MainLiftProgress({ entries, maxes, cycle }: { entries: Entry[]; 
     if (!prev || p.e1rm! > prev.e1rm!) bestPerDay.set(p.date, p);
   }
 
+  // Records are set in kg; the relative view divides each day by the body weight then
+  const kgPoints = markRecords(
+    [...bestPerDay.values()].map((p) => ({
+      date: p.date,
+      value: p.e1rm!,
+      detail: `${fmt(p.weight)} kg × ${p.reps}${p.cycle ? ` · Cycle ${p.cycle}` : ""}${p.week ? ` · Week ${p.week}` : ""}`,
+    })),
+  );
+  const points = relative
+    ? kgPoints.map((p) => {
+        const bw = bodyweightOn(weights, p.date)!;
+        return { ...p, value: (p.value * 100) / bw, detail: `${fmt(p.value)} kg at ${fmt(bw)} kg body weight` };
+      })
+    : kgPoints;
+  const latestBw = latest ? bodyweightOn(weights, latest.date) : null;
+
   // The current cycle's latest + set in each week, as the spreadsheet's cycle sheet holds one per week
   const max = maxes[lift];
   const suggestion = max != null ? cycleSuggestion(max, cyclePlusSets(entries, cycle, lift)) : null;
@@ -88,24 +116,42 @@ export function MainLiftProgress({ entries, maxes, cycle }: { entries: Entry[]; 
           <div className="stats">
             <Stat label="Best est. 1RM" value={best ? fmt(best.e1rm!) : "–"} unit="kg" />
             <Stat label="Latest est. 1RM" value={latest ? fmt(latest.e1rm!) : "–"} unit="kg" />
-            <Stat label="+ sets logged" value={String(plusSets.length)} />
+            {latest && latestBw ? (
+              <Stat label="Latest × BW" value={(latest.e1rm! / latestBw).toFixed(2)} />
+            ) : (
+              <Stat label="+ sets logged" value={String(plusSets.length)} />
+            )}
           </div>
 
           {scored.length > 0 && (
             <div className="chart">
-              <div className="note">Estimated 1-rep max, best + set each day (Brzycki)</div>
+              <div className="chart-head">
+                <div className="note">
+                  {relative
+                    ? "Estimated 1-rep max as % of body weight, best + set each day"
+                    : "Estimated 1-rep max, best + set each day (Brzycki)"}
+                </div>
+                {weights.length > 0 && (
+                  <div className="fit-models" role="group" aria-label="Show the chart in">
+                    <button type="button" aria-pressed={!relative} onClick={() => setView("kg")}>
+                      kg
+                    </button>
+                    <button type="button" aria-pressed={relative} onClick={() => setView("bw")}>
+                      % body wt.
+                    </button>
+                  </div>
+                )}
+              </div>
               <TrendChart
-                label="Est. 1RM"
-                unit="kg"
-                points={[...bestPerDay.values()].map((p) => ({
-                  date: p.date,
-                  value: p.e1rm!,
-                  detail: `${fmt(p.weight)} kg × ${p.reps}${p.cycle ? ` · Cycle ${p.cycle}` : ""}${p.week ? ` · Week ${p.week}` : ""}`,
-                }))}
+                label={relative ? "Est. 1RM ÷ body weight" : "Est. 1RM"}
+                unit={relative ? "%" : "kg"}
+                points={points}
                 measure={
                   <>
-                    y = <Frac top="36·w" bottom="37 − r" /> &nbsp;(Brzycki), from the day's best + set: w kg for r
-                    reps. y = w when r = 1, and w·(1 + r/30) from 30 reps.
+                    y = <Frac top="36·w" bottom="37 − r" />
+                    {relative && <> × <Frac top="100" bottom="b" /></>} &nbsp;(Brzycki), from the day's best + set: w
+                    kg for r reps{relative && ", with b your body weight that day (your latest weigh-in on or before it)"}.
+                    The estimate is w when r = 1, and w·(1 + r/30) from 30 reps.
                   </>
                 }
               />
@@ -129,6 +175,8 @@ export function MainLiftProgress({ entries, maxes, cycle }: { entries: Entry[]; 
               </div>
             </div>
           )}
+
+          <StrengthScore entries={entries} weights={weights} />
 
           <div className="day">
             <h2>{LIFT_NAMES[lift]} archive</h2>

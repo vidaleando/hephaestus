@@ -13,6 +13,7 @@ import {
 } from "../lib/programme";
 import type { Entry, NewEntry } from "../lib/types";
 import { useRestTimer } from "../lib/useRestTimer";
+import { useWakeLock } from "../lib/useWakeLock";
 import { BackBar } from "./BackBar";
 import { NotesField, PreviousNote } from "./NotesField";
 import { RestTimer } from "./RestTimer";
@@ -46,6 +47,8 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
   const [notes, setNotes] = useState(() => existing?.notes ?? "");
   const [rests, setRests] = useState<number[]>(() => existing?.rest_seconds ?? []);
   const timer = useRestTimer();
+  // The phone stays awake between sets
+  useWakeLock(true);
   const [saving, setSaving] = useState(false);
 
   const last = sets[sets.length - 1];

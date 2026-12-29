@@ -33,4 +33,8 @@ export const KEYS = {
   restStartedAt: "hephaestus.restStartedAt",
   programme: "hephaestus.programme",
   trendModel: "hephaestus.trendModel",
+  restTarget: "hephaestus.restTarget",
+  strengthView: "hephaestus.strengthView",
+  dotsSex: "hephaestus.dotsSex",
+  loadFilter: "hephaestus.loadFilter",
 } as const;

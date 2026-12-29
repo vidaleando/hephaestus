@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { convert, estimated1RM, exerciseNames, fmt, sameExercise } from "../lib/lifting";
+import { convert, estimated1RM, exerciseNames, fmt, markRecords, sameExercise } from "../lib/lifting";
 import type { Entry, Unit } from "../lib/types";
 import { EmptyState } from "./EmptyState";
 import { Stat } from "./Stat";
@@ -55,7 +55,7 @@ export function ExerciseProgress({ entries, unit }: { entries: Entry[]; unit: Un
             <TrendChart
               label="Heaviest weight"
               unit={unit}
-              points={stats.points.map(([date, value]) => ({ date, value }))}
+              points={markRecords(stats.points.map(([date, value]) => ({ date, value })))}
               measure={<>y = max(w), the heaviest weight logged for {current} that day</>}
             />
           </div>

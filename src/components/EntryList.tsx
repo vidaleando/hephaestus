@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { convert, fmt, fmtDuration } from "../lib/lifting";
+import { convert, fmt, fmtDuration, recordTag, type RecordKind } from "../lib/lifting";
 import { weekLabel } from "../lib/programme";
 import type { Entry, Unit } from "../lib/types";
 
 interface Props {
   entries: Entry[];
   unit: Unit;
-  prs: Set<string>;
+  prs: Map<string, RecordKind[]>;
   onRemove: (id: string) => void;
 }
 
@@ -14,13 +14,23 @@ export function EntryList({ entries, unit, prs, onRemove }: Props) {
   return (
     <div className="list">
       {entries.map((e) => (
-        <EntryRow key={e.id} entry={e} unit={unit} isPR={prs.has(e.id)} onRemove={onRemove} />
+        <EntryRow key={e.id} entry={e} unit={unit} records={prs.get(e.id)} onRemove={onRemove} />
       ))}
     </div>
   );
 }
 
-function EntryRow({ entry, unit, isPR, onRemove }: { entry: Entry; unit: Unit; isPR: boolean; onRemove: (id: string) => void }) {
+function EntryRow({
+  entry,
+  unit,
+  records,
+  onRemove,
+}: {
+  entry: Entry;
+  unit: Unit;
+  records?: RecordKind[];
+  onRemove: (id: string) => void;
+}) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -36,7 +46,7 @@ function EntryRow({ entry, unit, isPR, onRemove }: { entry: Entry; unit: Unit; i
       <div className="main">
         <div className="ex">
           {entry.exercise}
-          {isPR && <span className="pr-tag">PR</span>}
+          {records && <span className="pr-tag">{recordTag(records)}</span>}
         </div>
         <div className="nums">
           {entry.set_results && entry.amrap_reps != null ? (

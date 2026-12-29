@@ -5,15 +5,18 @@ import {
   convert,
   exerciseNames,
   fmt,
+  newRecords,
   niceDate,
   previousNote,
   round1,
   sameExercise,
   sortEntries,
   todayISO,
+  type RecordKind,
 } from "../lib/lifting";
 import type { Entry, NewEntry, Unit } from "../lib/types";
 import { useRestTimer } from "../lib/useRestTimer";
+import { useWakeLock } from "../lib/useWakeLock";
 import { EmptyState } from "./EmptyState";
 import { EntryList } from "./EntryList";
 import { NotesField } from "./NotesField";
@@ -22,7 +25,7 @@ import { RestTimer } from "./RestTimer";
 interface Props {
   entries: Entry[];
   unit: Unit;
-  prs: Set<string>;
+  prs: Map<string, RecordKind[]>;
   onToggleUnit: () => void;
   onAdd: (entry: NewEntry) => Promise<boolean>;
   onRemove: (id: string) => void;
@@ -40,6 +43,7 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
   const [notes, setNotes] = useState("");
   const [rests, setRests] = useState<number[]>([]);
   const timer = useRestTimer();
+  useWakeLock(timer.running);
 
   const sorted = useMemo(() => sortEntries(entries), [entries]);
   const names = useMemo(() => exerciseNames(entries), [entries]);
@@ -76,7 +80,7 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
     setSets("3");
     setNotes("");
     setRests([]);
-    const ok = await onAdd({
+    const entry: NewEntry = {
       exercise: canonical,
       weight: parseFloat(weight) || 0,
       unit,
@@ -85,8 +89,10 @@ export function LogView({ entries, unit, prs, onToggleUnit, onAdd, onRemove, toa
       performed_on: date || todayISO(),
       notes: cleanNotes(notes),
       rest_seconds: cleanRests(rests),
-    });
-    if (ok) toast(`Logged ${canonical}`);
+    };
+    const records = newRecords(entries, entry);
+    const ok = await onAdd(entry);
+    if (ok) toast(records ? `New record on ${canonical}: ${records}` : `Logged ${canonical}`);
   }
 
   return (

@@ -69,21 +69,107 @@ export function exerciseNames(entries: Entry[]): string[] {
   return [...seen.values()];
 }
 
-/** Entries whose weight beat every earlier entry of the same exercise. */
-export function personalRecords(entries: Entry[]): Set<string> {
-  const ids = new Set<string>();
-  const best = new Map<string, number>();
+/** A personal record an entry can set: heaviest weight, best estimated 1RM, or most reps at a weight. */
+export type RecordKind = "weight" | "e1rm" | "reps";
+
+type RecordEntry = Pick<Entry, "exercise" | "weight" | "unit" | "reps" | "set_results" | "amrap_reps">;
+
+/** The set an entry's records are judged on (kg): the + set for a 5/3/1 lift, none if it got no reps. */
+function recordSet(e: RecordEntry): { kg: number; reps: number } | null {
+  const kg = convert(e.weight, e.unit, "kg");
+  if (e.set_results && e.amrap_reps != null) return e.amrap_reps > 0 ? { kg, reps: e.amrap_reps } : null;
+  return { kg, reps: e.reps };
+}
+
+interface Bests {
+  kg: number;
+  e1rm: number;
+  /** Most reps at each weight, keyed by kg to 0.1. */
+  reps: Map<number, number>;
+}
+
+const weightKey = (kg: number) => Math.round(kg * 10);
+
+/** Records a set beats. The first time an exercise is logged sets none; bodyweight sets only rep records. */
+function beats(best: Bests | undefined, s: { kg: number; reps: number }): RecordKind[] {
+  if (!best) return [];
+  const out: RecordKind[] = [];
+  if (s.kg > 0 && s.kg > best.kg) out.push("weight");
+  if (s.kg > 0 && estimated1RM(s.kg, s.reps) > best.e1rm + 0.05) out.push("e1rm");
+  const before = best.reps.get(weightKey(s.kg));
+  if (before !== undefined && s.reps > before) out.push("reps");
+  return out;
+}
+
+function addBest(best: Bests | undefined, s: { kg: number; reps: number }): Bests {
+  const b = best ?? { kg: 0, e1rm: 0, reps: new Map() };
+  b.kg = Math.max(b.kg, s.kg);
+  b.e1rm = Math.max(b.e1rm, estimated1RM(s.kg, s.reps));
+  const k = weightKey(s.kg);
+  b.reps.set(k, Math.max(b.reps.get(k) ?? 0, s.reps));
+  return b;
+}
+
+/** Entries that beat every earlier entry of the same exercise, with the records they set. */
+export function personalRecords(entries: Entry[]): Map<string, RecordKind[]> {
+  const out = new Map<string, RecordKind[]>();
+  const bests = new Map<string, Bests>();
   for (const e of [...entries].sort(compareAsc)) {
+    const s = recordSet(e);
+    if (!s) continue;
     const key = e.exercise.toLowerCase();
-    const kg = convert(e.weight, e.unit, "kg");
-    const prev = best.get(key);
-    if (prev === undefined) best.set(key, kg);
-    else if (kg > prev) {
-      best.set(key, kg);
-      ids.add(e.id);
-    }
+    const kinds = beats(bests.get(key), s);
+    if (kinds.length) out.set(e.id, kinds);
+    bests.set(key, addBest(bests.get(key), s));
   }
-  return ids;
+  return out;
+}
+
+/** The tag shown on a record-setting entry. */
+export function recordTag(kinds: RecordKind[]): string {
+  return kinds.includes("weight") ? "PR" : kinds.includes("e1rm") ? "1RM PR" : "Rep PR";
+}
+
+/**
+ * What an entry about to be saved beats, compared with everything logged for the exercise up to
+ * its date (leaving out the entry being edited), written for a toast, e.g. "est. 1RM 116.1 kg,
+ * 8 reps at 100 kg". Null when it sets no record.
+ */
+export function newRecords(
+  entries: Entry[],
+  entry: RecordEntry & { performed_on: string },
+  excludeId?: string,
+): string | null {
+  const s = recordSet(entry);
+  if (!s) return null;
+  let best: Bests | undefined;
+  for (const e of entries) {
+    if (e.id === excludeId || e.performed_on > entry.performed_on || !sameExercise(e.exercise, entry.exercise)) continue;
+    const prev = recordSet(e);
+    if (prev) best = addBest(best, prev);
+  }
+  const kinds = beats(best, s);
+  if (!kinds.length) return null;
+  const unit = entry.unit;
+  const w = `${fmt(convert(s.kg, "kg", unit))} ${unit}`;
+  const parts = kinds.map((k) =>
+    k === "weight"
+      ? `heaviest ${w}`
+      : k === "e1rm"
+        ? `est. 1RM ${fmt(convert(estimated1RM(s.kg, s.reps), "kg", unit))} ${unit}`
+        : `${s.reps} reps at ${s.kg > 0 ? w : "bodyweight"}`,
+  );
+  return parts.join(", ");
+}
+
+/** Flag each chart point higher than every one before it (the first point sets no record). */
+export function markRecords<T extends { value: number }>(points: T[]): (T & { pr: boolean })[] {
+  let best = -Infinity;
+  return points.map((p, i) => {
+    const pr = i > 0 && p.value > best;
+    best = Math.max(best, p.value);
+    return { ...p, pr };
+  });
 }
 
 export const NOTES_MAX = 1000;

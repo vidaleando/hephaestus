@@ -7,6 +7,7 @@ import { ProgrammeView } from "./components/ProgrammeView";
 import { Segmented } from "./components/Segmented";
 import { SignIn } from "./components/SignIn";
 import { Splash } from "./components/Splash";
+import type { Backup, RestorePlan } from "./lib/backup";
 import { personalRecords } from "./lib/lifting";
 import { KEYS } from "./lib/storage";
 import { supabase } from "./lib/supabase";
@@ -71,7 +72,7 @@ export default function App() {
   }, [toastMsg]);
 
   const userId = session?.user.id ?? null;
-  const { entries, loading, add, update, remove, cloud } = useEntries(userId, toast);
+  const { entries, loading, add, addMany: addEntries, update, remove, cloud } = useEntries(userId, toast);
   const {
     maxes,
     cycle,
@@ -79,10 +80,37 @@ export default function App() {
     save: saveMaxes,
     startNextCycle,
     startDeload,
+    restore: restoreMaxes,
   } = useTrainingMaxes(userId, toast);
   const { programme, loading: programmeLoading, save: saveProgramme } = useProgramme(userId, toast);
-  const { weights, loading: weightsLoading, add: addWeight, remove: removeWeight } = useBodyweights(userId, toast);
+  const {
+    weights,
+    loading: weightsLoading,
+    add: addWeight,
+    addMany: addWeights,
+    remove: removeWeight,
+  } = useBodyweights(userId, toast);
   const prs = useMemo(() => personalRecords(entries), [entries]);
+
+  async function restoreBackup(plan: RestorePlan, settings: Backup | null) {
+    if (cloud && !navigator.onLine) {
+      toast("Connect to the internet to restore a backup.");
+      return false;
+    }
+    const savedEntries = await addEntries(plan.entries);
+    const savedWeights = await addWeights(plan.bodyweights);
+    let ok = savedEntries === plan.entries.length && savedWeights === plan.bodyweights.length;
+    if (ok && settings) {
+      ok = (await restoreMaxes(settings.maxes, settings.cycle)) && (await saveProgramme(settings.programme));
+    }
+    const added = savedEntries + savedWeights;
+    toast(
+      ok
+        ? `Backup restored${added ? `: ${added.toLocaleString()} ${added === 1 ? "row" : "rows"} added` : ""}`
+        : `Restore stopped partway (${added.toLocaleString()} added). Check your connection and restore again; nothing is added twice.`,
+    );
+    return ok;
+  }
 
   const onSyncFailure = useCallback(
     (count: number) =>
@@ -194,11 +222,12 @@ export default function App() {
                   entries={entries}
                   unit={unit}
                   maxes={maxes}
-                  cycle={cycle.number}
+                  cycle={cycle}
                   programme={programme}
                   weights={weights}
                   prs={prs}
                   onRemove={remove}
+                  onRestore={restoreBackup}
                   toast={toast}
                 />
               )}

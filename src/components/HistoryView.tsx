@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { niceDate, sortEntries, todayISO } from "../lib/lifting";
+import { niceDate, sortEntries, todayISO, type RecordKind } from "../lib/lifting";
 import type { Entry, Unit } from "../lib/types";
 import { EmptyState } from "./EmptyState";
 import { EntryList } from "./EntryList";
@@ -7,7 +7,7 @@ import { EntryList } from "./EntryList";
 interface Props {
   entries: Entry[];
   unit: Unit;
-  prs: Set<string>;
+  prs: Map<string, RecordKind[]>;
   onRemove: (id: string) => void;
 }
 

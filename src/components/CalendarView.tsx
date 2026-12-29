@@ -1,14 +1,15 @@
 import { useMemo, useState } from "react";
-import { convert, fmt, niceDate, sortEntries, todayISO } from "../lib/lifting";
+import { convert, fmt, niceDate, sortEntries, todayISO, type RecordKind } from "../lib/lifting";
 import { entryCycle, weekLabel } from "../lib/programme";
 import type { Bodyweight, Entry, Unit } from "../lib/types";
 import { EntryList } from "./EntryList";
+import { TrainingLoad } from "./TrainingLoad";
 
 interface Props {
   entries: Entry[];
   weights: Bodyweight[];
   unit: Unit;
-  prs: Set<string>;
+  prs: Map<string, RecordKind[]>;
   onRemove: (id: string) => void;
 }
 
@@ -70,6 +71,13 @@ export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
     const d = new Date();
     setMonth({ y: d.getFullYear(), m: d.getMonth() });
     setSelected(today);
+  };
+
+  const pick = (iso: string) => {
+    const d = new Date(iso + "T12:00:00");
+    setMonth({ y: d.getFullYear(), m: d.getMonth() });
+    setSelected(iso);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const dayEntries = byDate.get(selected) ?? [];
@@ -164,6 +172,8 @@ export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
           <div className="empty">{weighIn ? "No exercises logged this day." : "Nothing logged this day."}</div>
         )}
       </div>
+
+      <TrainingLoad entries={entries} unit={unit} onPick={pick} />
     </>
   );
 }

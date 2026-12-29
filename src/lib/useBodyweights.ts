@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { flush, withPending, write } from "./outbox";
+import { flush, insertBatches, withPending, write } from "./outbox";
 import { KEYS, readLocal, writeLocal } from "./storage";
 import { supabase } from "./supabase";
 import type { Bodyweight, NewBodyweight } from "./types";
 
 const COLUMNS = "id, weight, unit, measured_on, created_at";
 
-function fromRow(row: Record<string, unknown>): Bodyweight {
+export function bodyweightFromRow(row: Record<string, unknown>): Bodyweight {
   return {
     id: String(row.id),
     weight: Number(row.weight),
@@ -48,7 +48,7 @@ export function useBodyweights(userId: string | null, onError: (message: string)
         .order("measured_on", { ascending: false })
         .order("created_at", { ascending: false });
       if (cancelled) return;
-      setWeights(withPending(userId, "bodyweights", error ? [] : data.map(fromRow)));
+      setWeights(withPending(userId, "bodyweights", error ? [] : data.map(bodyweightFromRow)));
       if (error && navigator.onLine) onError("Couldn't load your body weights. Check your connection and reopen the app.");
       setLoading(false);
     })();
@@ -95,5 +95,19 @@ export function useBodyweights(userId: string | null, onError: (message: string)
     [weights, cloud, userId, onError],
   );
 
-  return { weights, loading, add, remove };
+  /** Add many rows at once, when restoring a backup. Resolves with how many were saved. */
+  const addMany = useCallback(
+    async (rows: Bodyweight[]) => {
+      if (!cloud || !userId) {
+        const next = [...weights, ...rows];
+        setWeights(next);
+        saveLocal(next);
+        return rows.length;
+      }
+      return insertBatches("bodyweights", rows, (batch) => setWeights((prev) => [...prev, ...batch]));
+    },
+    [weights, cloud, userId],
+  );
+
+  return { weights, loading, add, addMany, remove };
 }

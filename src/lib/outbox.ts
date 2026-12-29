@@ -132,3 +132,20 @@ export function pendingUpsert(userId: string, table: string): Record<string, unk
   const last = ops[ops.length - 1];
   return last && last.kind === "upsert" ? last.row : null;
 }
+
+/**
+ * Insert many rows straight away, in batches, bypassing the queue (restoring a backup is too big
+ * to hold on the device). Calls `onSaved` with each batch that's saved; stops at the first failure.
+ */
+export async function insertBatches<T extends object>(table: string, rows: T[], onSaved: (batch: T[]) => void): Promise<number> {
+  if (!supabase) return 0;
+  let saved = 0;
+  for (let i = 0; i < rows.length; i += 200) {
+    const batch = rows.slice(i, i + 200);
+    const { error } = await supabase.from(table).insert(batch);
+    if (error) break;
+    saved += batch.length;
+    onSaved(batch);
+  }
+  return saved;
+}

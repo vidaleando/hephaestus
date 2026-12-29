@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fmt, niceDate, previousNote, todayISO } from "../lib/lifting";
+import { fmt, newRecords, niceDate, previousNote, todayISO } from "../lib/lifting";
 import {
   currentPrescription,
   dayHint,
@@ -118,8 +118,9 @@ export function ProgrammeView({
   const saveFor = (existing?: Entry) => async (input: NewEntry) => {
     // New programme entries belong to the current cycle; edits keep the cycle they were logged in
     const entry = { ...input, cycle: existing ? (existing.cycle ?? 1) : cycle.number };
+    const records = newRecords(entries, entry, existing?.id);
     const ok = await (existing ? onUpdate(existing.id, entry) : onAdd(entry));
-    if (ok) toast(`Saved ${entry.exercise}`);
+    if (ok) toast(records ? `New record on ${entry.exercise}: ${records}` : `Saved ${entry.exercise}`);
     return ok;
   };
   const goToDeload = async () => {

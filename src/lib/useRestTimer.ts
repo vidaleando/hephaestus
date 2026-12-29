@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { primeRestAlert } from "./restAlert";
 import { KEYS } from "./storage";
 import { usePersistentState } from "./usePersistentState";
 
@@ -31,7 +32,11 @@ export function useRestTimer(): RestTimer {
   return {
     running: startedAt !== null,
     elapsed,
-    start: () => setStartedAt(Date.now()),
+    start: () => {
+      // Always called from a tap, which lets the alert play sound later
+      primeRestAlert();
+      setStartedAt(Date.now());
+    },
     stop: () => {
       const seconds = startedAt === null ? 0 : Math.round((Date.now() - startedAt) / 1000);
       setStartedAt(null);

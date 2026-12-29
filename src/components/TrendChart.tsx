@@ -20,6 +20,8 @@ export interface TrendPoint {
   value: number;
   /** Extra line in the tooltip, e.g. "127.5 kg × 9" */
   detail?: string;
+  /** A new record: drawn in the record colour. */
+  pr?: boolean;
 }
 
 interface Props {
@@ -100,6 +102,7 @@ export function TrendChart({ label, unit, points, measure }: Props) {
                       {label} · {shortDate(p.t)}
                     </span>
                     {p.detail && <span>{p.detail}</span>}
+                    {p.pr && <span className="tip-pr">New record</span>}
                     {p.fit !== undefined && (
                       <span>
                         Trend {fmt(p.fit)} {unit}
@@ -130,13 +133,28 @@ export function TrendChart({ label, unit, points, measure }: Props) {
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
-              dot={{ r: 4, fill: "var(--accent)", stroke: "var(--surface)", strokeWidth: 2 }}
+              dot={(props: { cx?: number; cy?: number; index?: number; payload?: TrendPoint }) => (
+                <circle
+                  key={props.index}
+                  cx={props.cx}
+                  cy={props.cy}
+                  r={props.payload?.pr ? 5 : 4}
+                  fill={props.payload?.pr ? "var(--pr)" : "var(--accent)"}
+                  stroke="var(--surface)"
+                  strokeWidth={2}
+                />
+              )}
               activeDot={{ r: 6, fill: "var(--accent)", stroke: "var(--surface)", strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
+      {points.some((p) => p.pr) && (
+        <p className="pr-key">
+          <span className="pr-dot" aria-hidden="true" /> New record
+        </p>
+      )}
       {points.length > 1 && (
         <div className="fit">
           <div className="fit-models" role="group" aria-label="Trend line">

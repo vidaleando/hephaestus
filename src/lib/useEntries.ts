@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { flush, withPending, write } from "./outbox";
+import { flush, insertBatches, withPending, write } from "./outbox";
 import { KEYS, readLocal, writeLocal } from "./storage";
 import { supabase } from "./supabase";
 import type { Entry, NewEntry } from "./types";
@@ -7,7 +7,7 @@ import type { Entry, NewEntry } from "./types";
 const COLUMNS =
   "id, exercise, weight, unit, reps, sets, performed_on, created_at, program_week, program_day, set_results, amrap_reps, cycle, notes, rest_seconds";
 
-function fromRow(row: Record<string, unknown>): Entry {
+export function entryFromRow(row: Record<string, unknown>): Entry {
   return {
     id: String(row.id),
     exercise: String(row.exercise),
@@ -64,7 +64,7 @@ export function useEntries(userId: string | null, onError: (message: string) => 
         .order("created_at", { ascending: false });
       if (cancelled) return;
       // Offline with nothing cached: show at least what's waiting to sync
-      setEntries(withPending(userId, "entries", error ? [] : data.map(fromRow)));
+      setEntries(withPending(userId, "entries", error ? [] : data.map(entryFromRow)));
       if (error && navigator.onLine) onError("Couldn't load your log. Check your connection and reopen the app.");
       setLoading(false);
     })();
@@ -132,5 +132,19 @@ export function useEntries(userId: string | null, onError: (message: string) => 
     [entries, cloud, userId, onError],
   );
 
-  return { entries, loading, add, update, remove, cloud };
+  /** Add many rows at once, when restoring a backup. Resolves with how many were saved. */
+  const addMany = useCallback(
+    async (rows: Entry[]) => {
+      if (!cloud || !userId) {
+        const next = [...entries, ...rows];
+        setEntries(next);
+        saveLocal(next);
+        return rows.length;
+      }
+      return insertBatches("entries", rows, (batch) => setEntries((prev) => [...prev, ...batch]));
+    },
+    [entries, cloud, userId],
+  );
+
+  return { entries, loading, add, addMany, update, remove, cloud };
 }
