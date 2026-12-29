@@ -45,49 +45,89 @@ export const WEEK_SETS: Record<Week, MainSet[]> = {
   ],
 };
 
+/** Which way an exercise works the body, for volume per muscle group. */
+export type Group = "push" | "pull" | "legs" | "core";
+export const GROUPS: { value: Group; label: string }[] = [
+  { value: "push", label: "Push" },
+  { value: "pull", label: "Pull" },
+  { value: "legs", label: "Legs" },
+  { value: "core", label: "Core" },
+];
+export const LIFT_GROUP: Record<Lift, Group> = { squat: "legs", deadlift: "legs", bench: "push", ohp: "push" };
+
+/** Supplemental work on a main lift: Boring But Big (5 × 10) or First Set Last (5 × 5 at the first set's %). */
+export type SuppScheme = "bbb" | "fsl";
+export const SUPP_NAMES: Record<SuppScheme, string> = { bbb: "BBB", fsl: "FSL" };
+export const SUPP_LONG: Record<SuppScheme, string> = { bbb: "Boring But Big", fsl: "First Set Last" };
+
+/** What every item can carry: a cue shown each time it's opened. */
+interface ItemExtras {
+  cue?: string;
+}
+
 export type ProgrammeItem =
-  | { kind: "531"; lift: Lift; name: string }
+  | ({ kind: "531"; lift: Lift; name: string } & ItemExtras)
+  /** Sets and reps from the scheme; weight from the lift's training max. `percent` is BBB's. */
+  | ({ kind: "supp"; lift: Lift; scheme: SuppScheme; percent: number; name: string } & ItemExtras)
   /**
    * `weight` in kg; 0 means bodyweight. `since` (ISO time) is when these numbers were last
    * edited: logs from before then no longer set what to do next.
    */
-  | { kind: "fixed"; name: string; reps: number; sets: number; weight: number; since?: string };
+  | ({
+      kind: "fixed";
+      name: string;
+      reps: number;
+      sets: number;
+      weight: number;
+      since?: string;
+      group?: Group;
+    } & ItemExtras);
 
 export type FixedItem = Extract<ProgrammeItem, { kind: "fixed" }>;
+export type SuppItem = Extract<ProgrammeItem, { kind: "supp" }>;
 
 /** The exercises on each of the three days, in order. */
 export type Programme = Record<Day, ProgrammeItem[]>;
 
 const main = (lift: Lift): ProgrammeItem => ({ kind: "531", lift, name: LIFT_NAMES[lift] });
-const fixed = (name: string, reps: number, sets: number, weight: number): ProgrammeItem => ({
+const fixed = (name: string, reps: number, sets: number, weight: number, group: Group): ProgrammeItem => ({
   kind: "fixed",
   name,
   reps,
   sets,
   weight,
+  group,
 });
+
+export const suppName = (lift: Lift, scheme: SuppScheme) => `${LIFT_NAMES[lift]} ${SUPP_NAMES[scheme]}`;
+export const BBB_PERCENTS = [40, 45, 50, 55, 60, 65, 70];
+
+/** The muscle group an item counts towards, if it has one. */
+export function itemGroup(item: ProgrammeItem): Group | undefined {
+  return item.kind === "fixed" ? item.group : LIFT_GROUP[item.lift];
+}
 
 export const DEFAULT_PROGRAMME: Programme = {
   1: [
     main("squat"),
     main("ohp"),
-    fixed("Close grip bench", 5, 5, 50),
-    fixed("Lateral raise", 15, 3, 5),
-    fixed("DB row", 12, 3, 15),
+    fixed("Close grip bench", 5, 5, 50, "push"),
+    fixed("Lateral raise", 15, 3, 5, "push"),
+    fixed("DB row", 12, 3, 15, "pull"),
   ],
   2: [
     main("bench"),
-    fixed("OHP", 5, 5, 65),
-    fixed("Bent over row", 12, 3, 45),
-    fixed("Pushups", 10, 5, 0),
-    fixed("Skull crushers", 12, 3, 25),
+    fixed("OHP", 5, 5, 65, "push"),
+    fixed("Bent over row", 12, 3, 45, "pull"),
+    fixed("Pushups", 10, 5, 0, "push"),
+    fixed("Skull crushers", 12, 3, 25, "push"),
   ],
   3: [
     main("deadlift"),
-    fixed("Pulldown", 5, 5, 0),
-    fixed("DB row", 12, 3, 22.5),
-    fixed("Lat pullover", 12, 3, 16.5),
-    fixed("BB curls", 15, 3, 25),
+    fixed("Pulldown", 5, 5, 0, "pull"),
+    fixed("DB row", 12, 3, 22.5, "pull"),
+    fixed("Lat pullover", 12, 3, 16.5, "pull"),
+    fixed("BB curls", 15, 3, 25, "pull"),
   ],
 };
 
@@ -96,6 +136,7 @@ export const DAY_LIST: Day[] = [1, 2, 3];
 /** Most exercises on one day, and the longest exercise name. */
 export const MAX_ITEMS = 15;
 export const MAX_NAME = 60;
+export const MAX_CUE = 200;
 
 /** A programme read back from storage, or null if it isn't one. */
 export function parseProgramme(value: unknown): Programme | null {
@@ -106,16 +147,29 @@ export function parseProgramme(value: unknown): Programme | null {
     if (!Array.isArray(items) || items.length > MAX_ITEMS) return null;
     out[day] = [];
     for (const raw of items as Record<string, unknown>[]) {
+      const cue = typeof raw?.cue === "string" && raw.cue.trim() ? { cue: raw.cue.trim().slice(0, MAX_CUE) } : {};
       if (raw?.kind === "531" && LIFTS.includes(raw.lift as Lift)) {
-        out[day].push(main(raw.lift as Lift));
+        out[day].push({ ...main(raw.lift as Lift), ...cue });
+      } else if (
+        raw?.kind === "supp" &&
+        LIFTS.includes(raw.lift as Lift) &&
+        (raw.scheme === "bbb" || raw.scheme === "fsl") &&
+        typeof raw.percent === "number" &&
+        raw.percent >= 30 &&
+        raw.percent <= 90
+      ) {
+        const lift = raw.lift as Lift;
+        const scheme = raw.scheme as SuppScheme;
+        out[day].push({ kind: "supp", lift, scheme, percent: raw.percent, name: suppName(lift, scheme), ...cue });
       } else if (
         raw?.kind === "fixed" &&
         typeof raw.name === "string" &&
         raw.name.trim() &&
         [raw.reps, raw.sets, raw.weight].every((n) => typeof n === "number" && n >= 0)
       ) {
-        const item: FixedItem = { kind: "fixed", name: raw.name.trim(), reps: raw.reps as number, sets: raw.sets as number, weight: raw.weight as number };
+        const item: FixedItem = { kind: "fixed", name: raw.name.trim(), reps: raw.reps as number, sets: raw.sets as number, weight: raw.weight as number, ...cue };
         if (typeof raw.since === "string") item.since = raw.since;
+        if (GROUPS.some((g) => g.value === raw.group)) item.group = raw.group as Group;
         out[day].push(item);
       } else {
         return null;
@@ -357,3 +411,38 @@ export function maxAfterIncrease(oneRepMax: number, increase: number): number {
 }
 
 export const EMPTY_MAXES: TrainingMaxes = { squat: null, bench: null, deadlift: null, ohp: null };
+
+// ---- Supplemental work ----
+
+/** A supplemental item's sets, reps and % of training max this week; halved in the deload week. */
+export function suppPrescription(item: SuppItem, week: ProgrammeWeek): { percent: number; reps: number; sets: number } {
+  const base =
+    item.scheme === "bbb"
+      ? { percent: item.percent, reps: 10, sets: 5 }
+      : { percent: setsFor(week)[0].percent, reps: 5, sets: 5 };
+  return week === DELOAD ? deloadPrescription(base) : base;
+}
+
+// ---- Progression ----
+
+/**
+ * Weight to try next for an accessory, once the last session hit the programme's reps and sets:
+ * small steps for light weights, 5 kg for heavy leg work. Null until then, and for bodyweight work.
+ */
+export function nextWeight(item: FixedItem, p: Prescription): number | null {
+  if (!p.fromLog || p.weight <= 0 || p.reps < item.reps || p.sets < item.sets) return null;
+  const step = p.weight < 10 ? 1 : item.group === "legs" && p.weight >= 60 ? 5 : 2.5;
+  return Math.round((p.weight + step) * 100) / 100;
+}
+
+/** The weeks of a cycle where a lift's + set fell short of the minimum reps. */
+export function missedPlusSets(plusSets: { week: Week; reps: number }[]): { week: Week; reps: number; min: number }[] {
+  return plusSets
+    .map((p) => ({ ...p, min: WEEK_SETS[p.week][2].reps }))
+    .filter((p) => p.reps < p.min);
+}
+
+/** 5/3/1's reset after a stall: the training max down 10%, to the nearest 2.5 kg, as a change in kg. */
+export function resetChange(oneRepMax: number): number {
+  return -roundToPlate(0.1 * trainingMax(oneRepMax));
+}

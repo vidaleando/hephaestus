@@ -14,6 +14,7 @@ import {
 import { KEYS } from "../lib/storage";
 import { bodyweightOn } from "../lib/strength";
 import type { Bodyweight, Entry } from "../lib/types";
+import type { Goals } from "../lib/useTrainingMaxes";
 import { usePersistentState } from "../lib/usePersistentState";
 import { EmptyState } from "./EmptyState";
 import { Segmented } from "./Segmented";
@@ -41,10 +42,12 @@ interface Props {
   maxes: TrainingMaxes;
   cycle: number;
   weights: Bodyweight[];
+  goals: Goals;
+  onSaveGoal: (key: string, value: number | null) => Promise<boolean>;
 }
 
 /** The spreadsheet's "531 Archive": every + set of a main lift, its estimated 1RM, and what it suggests. */
-export function MainLiftProgress({ entries, maxes, cycle, weights }: Props) {
+export function MainLiftProgress({ entries, maxes, cycle, weights, goals, onSaveGoal }: Props) {
   const [lift, setLift] = usePersistentState<Lift>(KEYS.progressLift, "squat");
   // The chart in kg, or as a share of body weight
   const [view, setView] = usePersistentState<"kg" | "bw">(KEYS.strengthView, "kg");
@@ -146,6 +149,11 @@ export function MainLiftProgress({ entries, maxes, cycle, weights }: Props) {
                 label={relative ? "Est. 1RM ÷ body weight" : "Est. 1RM"}
                 unit={relative ? "%" : "kg"}
                 points={points}
+                goal={
+                  relative
+                    ? undefined
+                    : { value: goals[`lift:${lift}`] ?? null, onSave: (v) => onSaveGoal(`lift:${lift}`, v) }
+                }
                 measure={
                   <>
                     y = <Frac top="36·w" bottom="37 − r" />

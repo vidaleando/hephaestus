@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { convert, fmt, niceDate, sortEntries, todayISO, type RecordKind } from "../lib/lifting";
-import { entryCycle, weekLabel } from "../lib/programme";
+import { convert, fmt, fmtDuration, niceDate, sortEntries, todayISO, type RecordKind } from "../lib/lifting";
+import { entryCycle, weekLabel, type Programme } from "../lib/programme";
+import { sessionStats } from "../lib/sessions";
 import type { Bodyweight, Entry, Unit } from "../lib/types";
 import { EntryList } from "./EntryList";
 import { TrainingLoad } from "./TrainingLoad";
@@ -9,6 +10,7 @@ interface Props {
   entries: Entry[];
   weights: Bodyweight[];
   unit: Unit;
+  programme: Programme;
   prs: Map<string, RecordKind[]>;
   onRemove: (id: string) => void;
 }
@@ -22,7 +24,7 @@ const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
 );
 
 /** Month calendar of past workouts; tap a day to see what was logged. */
-export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
+export function CalendarView({ entries, weights, unit, programme, prs, onRemove }: Props) {
   const today = todayISO();
   const [month, setMonth] = useState(() => {
     const d = new Date();
@@ -83,6 +85,7 @@ export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
   const dayEntries = byDate.get(selected) ?? [];
   const weighIn = weighIns.get(selected);
   const session = dayEntries.find((e) => e.program_week != null);
+  const stats = dayEntries.length ? sessionStats(selected, dayEntries, unit) : null;
 
   return (
     <>
@@ -161,6 +164,18 @@ export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
             Cycle {entryCycle(session)} · {weekLabel(session.program_week)} · Day {session.program_day}
           </p>
         )}
+        {stats && (
+          <p className="hint">
+            {[
+              stats.minutes !== null && `≈ ${Math.round(stats.minutes)} min`,
+              stats.tonnage > 0 && `${fmt(stats.tonnage)} ${unit} lifted`,
+              stats.minutes && stats.tonnage > 0 && `${fmt(stats.tonnage / stats.minutes)} ${unit}/min`,
+              stats.avgRest !== null && `average rest ${fmtDuration(stats.avgRest)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
         {weighIn && (
           <p className="hint">
             Body weight <b>{fmt(convert(weighIn.weight, weighIn.unit, unit))} {unit}</b>
@@ -173,7 +188,7 @@ export function CalendarView({ entries, weights, unit, prs, onRemove }: Props) {
         )}
       </div>
 
-      <TrainingLoad entries={entries} unit={unit} onPick={pick} />
+      <TrainingLoad entries={entries} unit={unit} programme={programme} onPick={pick} />
     </>
   );
 }

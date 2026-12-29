@@ -247,3 +247,52 @@ export function noFitReason(model: TrendModel, points: { value: number }[]): str
   if (model !== "linear" && points.some((p) => p.value <= 0)) return `A ${model} trend needs every value above 0.`;
   return model === "logistic" ? "No logistic curve fits these points." : "Needs points on different days.";
 }
+
+/**
+ * Days since the first point at which the trend reaches `target`, solving ŷ(d) = target:
+ * linear d = (target − a)/b, exponential d = ln(target/a)/b, logistic d = d0 − ln(K/target − 1)/r.
+ * Null when it never does (a flat line, or a logistic ceiling short of the target).
+ */
+export function daysToReach(fit: Fit, target: number): number | null {
+  let d: number;
+  if (fit.model === "linear") {
+    if (fit.b === 0) return null;
+    d = (target - fit.a) / fit.b;
+  } else if (fit.model === "exponential") {
+    if (fit.b === 0 || target <= 0) return null;
+    d = Math.log(target / fit.a) / fit.b;
+  } else {
+    const ratio = fit.K / target - 1;
+    if (fit.r === 0 || ratio <= 0) return null;
+    d = fit.d0 - Math.log(ratio) / fit.r;
+  }
+  return Number.isFinite(d) ? d : null;
+}
+
+export type Forecast =
+  /** A point has already reached it. */
+  | { kind: "reached"; date: string }
+  /** The trend gets there, `days` after the last point. */
+  | { kind: "eta"; days: number }
+  /** The trend is heading the other way, flat, or levels off short of it. */
+  | { kind: "never"; ceiling: number | null };
+
+/**
+ * When the goal is (or was) reached. Its direction comes from the first point: above it, the goal
+ * is reached by going up; below, by coming down (body weight, say).
+ */
+export function forecastGoal(points: { date: string; value: number }[], fit: Fit | null, goal: number): Forecast | null {
+  if (!points.length) return null;
+  const up = goal >= points[0].value;
+  const hit = points.find((p) => (up ? p.value >= goal : p.value <= goal));
+  if (hit) return { kind: "reached", date: hit.date };
+  if (!fit) return null;
+  const now = fit.at(fit.span);
+  const heading = fit.at(fit.span + 1) - now;
+  const K = fit.model === "logistic" ? fit.K : null;
+  if (up ? heading <= 0 : heading >= 0) return { kind: "never", ceiling: null };
+  const d = daysToReach(fit, goal);
+  if (d === null) return { kind: "never", ceiling: K };
+  // The trend line already passed it, though no point has yet: any session now
+  return { kind: "eta", days: Math.max(0, d - fit.span) };
+}

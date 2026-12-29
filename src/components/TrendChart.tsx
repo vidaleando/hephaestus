@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fmt, niceDate } from "../lib/lifting";
 import {
   daysBetween,
   fitDated,
+  forecastGoal,
   fmtCoef,
   noFitReason,
   TREND_MODELS,
@@ -32,6 +33,8 @@ interface Props {
   points: TrendPoint[];
   /** How each point's value is worked out, shown with the trend's formulas. */
   measure: ReactNode;
+  /** A target for this chart, in `unit`, with a forecast of when the trend reaches it. */
+  goal?: { value: number | null; onSave: (value: number | null) => Promise<boolean> };
 }
 
 const DAY = 86_400_000;
@@ -45,7 +48,7 @@ const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { mon
  * trend (linear, exponential or logistic) with its equation. The y-axis is zoomed to the data,
  * so no area fill.
  */
-export function TrendChart({ label, unit, points, measure }: Props) {
+export function TrendChart({ label, unit, points, measure, goal }: Props) {
   const [model, setModel] = usePersistentState<TrendModel>(KEYS.trendModel, "linear");
   const fit = fitDated(points, model);
   const start = points[0]?.date ?? "";
@@ -112,6 +115,16 @@ export function TrendChart({ label, unit, points, measure }: Props) {
                 );
               }}
             />
+            {goal?.value != null && (
+              <ReferenceLine
+                y={goal.value}
+                stroke="var(--ok)"
+                strokeWidth={1.5}
+                strokeDasharray="2 3"
+                ifOverflow="extendDomain"
+                label={{ value: "Goal", position: "insideTopRight", fill: "var(--ok)", fontSize: 11 }}
+              />
+            )}
             {fit && (
               <Line
                 data={curve}
@@ -155,6 +168,7 @@ export function TrendChart({ label, unit, points, measure }: Props) {
           <span className="pr-dot" aria-hidden="true" /> New record
         </p>
       )}
+      {goal && <GoalRow goal={goal} unit={unit} points={points} model={model} />}
       {points.length > 1 && (
         <div className="fit">
           <div className="fit-models" role="group" aria-label="Trend line">
@@ -212,6 +226,115 @@ export function TrendChart({ label, unit, points, measure }: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+const longDate = (iso: string) => niceDate(iso, { day: "numeric", month: "short", year: "numeric" });
+
+/** The goal, when the chosen trend reaches it, and a way to set or change it. */
+function GoalRow({
+  goal,
+  unit,
+  points,
+  model,
+}: {
+  goal: NonNullable<Props["goal"]>;
+  unit: string;
+  points: TrendPoint[];
+  model: TrendModel;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  async function submit(ev: FormEvent) {
+    ev.preventDefault();
+    const n = parseFloat(draft);
+    if (!(n > 0 && n < 10_000)) return;
+    if (await goal.onSave(n)) setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <form className="goal goal-edit" onSubmit={submit}>
+        <label htmlFor="goal-input">
+          Goal ({unit})
+          <input
+            id="goal-input"
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min="0"
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="chip">
+          Save
+        </button>
+        {goal.value != null && (
+          <button
+            type="button"
+            className="link muted"
+            onClick={async () => (await goal.onSave(null)) && setEditing(false)}
+          >
+            Remove
+          </button>
+        )}
+        <button type="button" className="link muted" onClick={() => setEditing(false)}>
+          Cancel
+        </button>
+      </form>
+    );
+  }
+
+  const open = () => {
+    setDraft(goal.value != null ? String(Math.round(goal.value * 10) / 10) : "");
+    setEditing(true);
+  };
+  if (goal.value == null) {
+    return (
+      <p className="goal">
+        <button type="button" className="link" onClick={open}>
+          Set a goal
+        </button>
+      </p>
+    );
+  }
+
+  const fit = fitDated(points, model);
+  const f = forecastGoal(points, fit, goal.value);
+  const last = points[points.length - 1]?.date;
+  let text: string;
+  if (!f) text = "Needs more data for a forecast.";
+  else if (f.kind === "reached") text = `Reached on ${longDate(f.date)}.`;
+  else if (f.kind === "never")
+    text =
+      f.ceiling !== null
+        ? `This trend levels off at ${fmt(f.ceiling)} ${unit}, short of it.`
+        : "This trend isn't heading towards it.";
+  else if (f.days > 3 * 365) text = "More than 3 years away on this trend.";
+  else if (f.days < 7) text = "Any day now on this trend.";
+  else {
+    const eta = new Date(last + "T12:00:00");
+    eta.setDate(eta.getDate() + Math.round(f.days));
+    const weeks = Math.round(f.days / 7);
+    text = `About ${longDate(eta.toLocaleDateString("en-CA"))} on this ${model} trend, ${weeks} ${weeks === 1 ? "week" : "weeks"} after your last point.`;
+  }
+
+  return (
+    <p className="goal">
+      <span className="goal-key" aria-hidden="true" />
+      <span>
+        <b>
+          Goal {fmt(goal.value)} {unit}
+        </b>{" "}
+        · {text}{" "}
+        <button type="button" className="link" onClick={open}>
+          Change
+        </button>
+      </span>
+    </p>
   );
 }
 

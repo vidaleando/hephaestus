@@ -5,7 +5,7 @@ import { LIFTS, MAX_NAME, parseProgramme, type Programme, type TrainingMaxes } f
 import type { Bodyweight, Entry } from "./types";
 import { bodyweightFromRow } from "./useBodyweights";
 import { entryFromRow } from "./useEntries";
-import type { Cycle } from "./useTrainingMaxes";
+import { parseGoals, type Cycle, type Goals } from "./useTrainingMaxes";
 
 const VERSION = 1;
 
@@ -18,6 +18,7 @@ export interface Backup {
   maxes: TrainingMaxes;
   cycle: Cycle;
   programme: Programme;
+  goals: Goals;
 }
 
 export function buildBackup(data: Omit<Backup, "app" | "version" | "exported_at">): Blob {
@@ -119,6 +120,8 @@ export function parseBackup(text: string): ParsedBackup | string {
       maxes,
       cycle,
       programme,
+      // Backups made before goals existed have none
+      goals: parseGoals(raw.goals),
     },
     skipped,
   };

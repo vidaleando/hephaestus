@@ -27,6 +27,8 @@ interface Props {
   existing?: Entry;
   /** The last note on this lift, shown above the notes box. */
   lastNote?: Entry;
+  /** The lift's cue from the programme. */
+  cue?: string;
   onSave: (entry: NewEntry) => Promise<boolean>;
   onBack: () => void;
 }
@@ -35,7 +37,7 @@ interface Props {
  * Log a 5/3/1 main lift: made or missed for each set, and reps done on the + set when the
  * week has one (the deload week doesn't).
  */
-export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, onSave, onBack }: Props) {
+export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, cue, onSave, onBack }: Props) {
   const sets = setsFor(week);
   const plus = sets.find((s) => s.amrap);
   const fixedCount = sets.filter((s) => !s.amrap).length;
@@ -110,6 +112,7 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
           Training max {fmt(trainingMax(oneRepMax))} kg{week === DELOAD ? " · deload: half the sets and reps" : ""}
         </p>
       </div>
+      {cue && <p className="cue">{cue}</p>}
       {lastNote && <PreviousNote entry={lastNote} />}
 
       <ol className="sets">
@@ -152,7 +155,7 @@ export function LiftSession({ name, week, day, oneRepMax, existing, lastNote, on
                   {hasReps && (
                     <span className="sub">
                       {reps < set.reps
-                        ? `Short of the ${set.reps} minimum, so this set counts as missed.`
+                        ? `Short of the ${set.reps} minimum, so this set counts as missed. 5/3/1's rule after a miss: drop this training max 10% next cycle (offered when you start it).`
                         : increase > 0
                           ? `${reps - set.reps} extra ${reps - set.reps === 1 ? "rep" : "reps"} suggests about +${fmt(increase)} kg on your training max.`
                           : "Minimum reached."}

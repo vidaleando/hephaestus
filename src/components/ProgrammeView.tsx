@@ -10,11 +10,16 @@ import {
   findSessionEntry,
   LIFT_NAMES,
   nextDeloadDay,
+  nextWeight,
   nextSession,
   sessionDone,
   SESSIONS,
   setsFor,
   setWeight,
+  SUPP_LONG,
+  suppPrescription,
+  roundToPlate,
+  trainingMax,
   weekLabel,
   type Day,
   type Programme,
@@ -182,9 +187,32 @@ export function ProgrammeView({
       excludeId: existing?.id,
       onOrBefore: existing?.performed_on ?? todayISO(),
     });
+    if (item.kind === "supp" && maxes[item.lift] != null) {
+      const p = suppPrescription(item, week);
+      const weight = roundToPlate((p.percent / 100) * trainingMax(maxes[item.lift]!));
+      return (
+        <AccessorySession
+          key={`${week}-${day}-${item.name}`}
+          name={item.name}
+          reps={p.reps}
+          sets={p.sets}
+          weight={weight}
+          fromLog={false}
+          plan={`${SUPP_LONG[item.scheme]}${week === DELOAD ? ", deload" : ""}: ${p.reps} × ${p.sets} @ ${fmt(weight)} kg (${p.percent}% of training max)`}
+          cue={item.cue}
+          week={week}
+          day={day}
+          existing={existing}
+          lastNote={lastNote}
+          onSave={saveFor(existing)}
+          onBack={back}
+        />
+      );
+    }
     if (item.kind === "531" && maxes[item.lift] != null) {
       return (
         <LiftSession
+          cue={item.cue}
           key={`${week}-${day}-${item.name}`}
           name={item.name}
           lift={item.lift}
@@ -209,6 +237,9 @@ export function ProgrammeView({
           sets={now.sets}
           weight={now.weight}
           fromLog={now.fromLog}
+          cue={item.cue}
+          target={week === DELOAD ? undefined : { reps: item.reps, sets: item.sets }}
+          suggest={week === DELOAD ? null : nextWeight(item, usual)}
           week={week}
           day={day}
           existing={existing}
@@ -220,7 +251,8 @@ export function ProgrammeView({
     }
   }
 
-  const missing = items.filter((i) => i.kind === "531" && maxes[i.lift] == null);
+  const missing = items.filter((i) => i.kind !== "fixed" && maxes[i.lift] == null);
+  const missingNames = [...new Set(missing.map((i) => (i.kind === "fixed" ? i.name : LIFT_NAMES[i.lift])))];
 
   return (
     <section className="view">
@@ -280,7 +312,7 @@ export function ProgrammeView({
       {missing.length > 0 && (
         <div className="notice">
           <p>
-            Add your 1-rep max for {missing.map((i) => i.name).join(" and ")} to see this day's weights.
+            Add your 1-rep max for {missingNames.join(" and ")} to see this day's weights.
           </p>
           <button type="button" className="link" onClick={() => setScreen({ name: "maxes" })}>
             Enter maxes
@@ -298,7 +330,7 @@ export function ProgrammeView({
           <div className="list">
             {items.map((item, index) => {
               const entry = logged(item);
-              const locked = item.kind === "531" && maxes[item.lift] == null;
+              const locked = item.kind !== "fixed" && maxes[item.lift] == null;
               return (
                 <button
                   key={index}
@@ -312,6 +344,7 @@ export function ProgrammeView({
                       {item.kind === "531" && <span className="tag">5/3/1</span>}
                     </div>
                     <div className="nums">{describe(item, week, day, maxes, entries)}</div>
+                    {item.cue && <div className="row-cue">{item.cue}</div>}
                   </div>
                   {entry ? <DoneBadge entry={entry} /> : <span className="chev" aria-hidden="true">›</span>}
                 </button>
@@ -343,6 +376,12 @@ function describe(item: ProgrammeItem, week: ProgrammeWeek, day: Day, maxes: Tra
     const usual = currentPrescription(entries, day, item);
     const p = week === DELOAD ? deloadPrescription(usual) : usual;
     return `${p.reps} × ${p.sets} ${p.weight ? `@ ${fmt(p.weight)} kg` : "· bodyweight"}`;
+  }
+  if (item.kind === "supp") {
+    const p = suppPrescription(item, week);
+    const max = maxes[item.lift];
+    if (max == null) return `${p.reps} × ${p.sets} · needs your ${LIFT_NAMES[item.lift]} max`;
+    return `${p.reps} × ${p.sets} @ ${fmt(roundToPlate((p.percent / 100) * trainingMax(max)))} kg · ${p.percent}%`;
   }
   const sets = setsFor(week);
   const reps = sets.map((s) => `${s.reps}${s.amrap ? "+" : ""}`).join(" / ");

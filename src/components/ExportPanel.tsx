@@ -30,6 +30,24 @@ export function ExportPanel({ entries, maxes, cycle, programme, weights, unit, t
     }
   }
 
+  async function plain(kind: "workouts" | "body" | "calendar") {
+    setBusy(true);
+    try {
+      const files = await import("../lib/exportFiles");
+      const [blob, name] =
+        kind === "workouts"
+          ? [files.workoutsCsv(entries), files.exportName("workouts", "csv")]
+          : kind === "body"
+            ? [files.bodyweightCsv(weights), files.exportName("body weight", "csv")]
+            : [files.trainingIcs(entries), files.exportName("training", "ics")];
+      if (await saveFile(blob, name)) toast("File ready");
+    } catch (err) {
+      toast(err instanceof SaveFileError ? err.message : "Couldn't create the file. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="panel export">
       <div>
@@ -42,6 +60,24 @@ export function ExportPanel({ entries, maxes, cycle, programme, weights, unit, t
       <button type="button" className="secondary" onClick={download} disabled={busy}>
         {busy ? "Preparing…" : "Download Excel file"}
       </button>
+      <div>
+        <h2>For other apps</h2>
+        <p className="hint">
+          CSV files open in any spreadsheet and can be imported by apps that take CSV. The calendar file adds each day you
+          trained to Google, Apple or Outlook calendar.
+        </p>
+      </div>
+      <div className="other-exports">
+        <button type="button" className="secondary" disabled={busy} onClick={() => plain("workouts")}>
+          Workouts CSV
+        </button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => plain("body")}>
+          Body weight CSV
+        </button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => plain("calendar")}>
+          Calendar (.ics)
+        </button>
+      </div>
     </div>
   );
 }

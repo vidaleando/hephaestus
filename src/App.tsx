@@ -76,8 +76,10 @@ export default function App() {
   const {
     maxes,
     cycle,
+    goals,
     loading: maxesLoading,
     save: saveMaxes,
+    saveGoal,
     startNextCycle,
     startDeload,
     restore: restoreMaxes,
@@ -101,7 +103,7 @@ export default function App() {
     const savedWeights = await addWeights(plan.bodyweights);
     let ok = savedEntries === plan.entries.length && savedWeights === plan.bodyweights.length;
     if (ok && settings) {
-      ok = (await restoreMaxes(settings.maxes, settings.cycle)) && (await saveProgramme(settings.programme));
+      ok = (await restoreMaxes(settings.maxes, settings.cycle, settings.goals)) && (await saveProgramme(settings.programme));
     }
     const added = savedEntries + savedWeights;
     toast(
@@ -213,6 +215,8 @@ export default function App() {
                   weights={weights}
                   unit={unit}
                   onToggleUnit={() => setUnit(unit === "kg" ? "lb" : "kg")}
+                  goal={goals.body}
+                  onSaveGoal={(v) => saveGoal("body", v)}
                   onAdd={addWeight}
                   onRemove={removeWeight}
                   toast={toast}
@@ -227,6 +231,8 @@ export default function App() {
                   weights={weights}
                   prs={prs}
                   onRemove={remove}
+                  goals={goals}
+                  onSaveGoal={saveGoal}
                   onRestore={restoreBackup}
                   toast={toast}
                 />

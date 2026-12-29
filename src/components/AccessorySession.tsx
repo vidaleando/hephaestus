@@ -16,6 +16,14 @@ interface Props {
   weight: number;
   /** The numbers above are from the last time this was logged, not the programme's defaults. */
   fromLog: boolean;
+  /** Describes the prescription instead of "Programme: …" (supplemental work). */
+  plan?: string;
+  /** The programme's reps and sets, to aim for before adding weight. */
+  target?: { reps: number; sets: number };
+  /** Weight to try now that the target was hit last time. */
+  suggest?: number | null;
+  /** The exercise's cue from the programme. */
+  cue?: string;
   week: ProgrammeWeek;
   day: Day;
   existing?: Entry;
@@ -32,6 +40,10 @@ export function AccessorySession({
   sets,
   weight,
   fromLog,
+  plan,
+  target,
+  suggest,
+  cue,
   week,
   day,
   existing,
@@ -81,10 +93,30 @@ export function AccessorySession({
       <div className="session-head">
         <h3>{name}</h3>
         <p className="hint">
-          {week === DELOAD ? "Deload (half the sets and reps)" : fromLog ? "Last time" : "Programme"}: {reps} × {sets}{" "}
-          {weight ? `@ ${fmt(weight)} kg` : "· bodyweight"}
+          {plan ?? (
+            <>
+              {week === DELOAD ? "Deload (half the sets and reps)" : fromLog ? "Last time" : "Programme"}: {reps} × {sets}{" "}
+              {weight ? `@ ${fmt(weight)} kg` : "· bodyweight"}
+            </>
+          )}
         </p>
       </div>
+      {cue && <p className="cue">{cue}</p>}
+      {!existing && suggest != null && (
+        <div className="nudge">
+          <p>
+            You hit {reps} × {sets} at {fmt(weight)} kg last time. Time to go up?
+          </p>
+          <button type="button" className="chip" aria-pressed={w === String(suggest)} onClick={() => setW(String(suggest))}>
+            Try {fmt(suggest)} kg
+          </button>
+        </div>
+      )}
+      {!existing && fromLog && target && weight > 0 && suggest == null && reps < target.reps && (
+        <p className="hint">
+          Aim for {target.reps} × {target.sets} at this weight before adding more.
+        </p>
+      )}
       {lastNote && <PreviousNote entry={lastNote} />}
       <form className="panel" onSubmit={submit} autoComplete="off">
         <div className="grid3">

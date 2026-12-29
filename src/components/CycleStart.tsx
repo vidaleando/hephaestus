@@ -6,6 +6,8 @@ import {
   LIFT_NAMES,
   LIFTS,
   maxAfterIncrease,
+  missedPlusSets,
+  resetChange,
   trainingMax,
   type Lift,
   type TrainingMaxes,
@@ -13,7 +15,7 @@ import {
 import type { Entry } from "../lib/types";
 import { BackBar } from "./BackBar";
 
-type Pick = "low" | "average" | "high" | "custom";
+type Pick = "reset" | "low" | "average" | "high" | "custom";
 
 interface Props {
   entries: Entry[];
@@ -32,8 +34,16 @@ export function CycleStart({ entries, maxes, cycle, complete, onStart, onBack }:
     lifts.map((l) => [l, cycleSuggestion(maxes[l]!, cyclePlusSets(entries, cycle, l))]),
   ) as Record<Lift, ReturnType<typeof cycleSuggestion>>;
 
+  // A + set short of its minimum is a stall: 5/3/1 drops that training max 10%
+  const missed = Object.fromEntries(
+    lifts.map((l) => [l, missedPlusSets(cyclePlusSets(entries, cycle, l))]),
+  ) as Record<Lift, ReturnType<typeof missedPlusSets>>;
+
   const [picks, setPicks] = useState<Record<Lift, Pick>>(
-    () => Object.fromEntries(lifts.map((l) => [l, suggestions[l] ? "average" : "custom"])) as Record<Lift, Pick>,
+    () =>
+      Object.fromEntries(
+        lifts.map((l) => [l, missed[l].length ? "reset" : suggestions[l] ? "average" : "custom"]),
+      ) as Record<Lift, Pick>,
   );
   const [custom, setCustom] = useState<Record<Lift, string>>(
     () => Object.fromEntries(lifts.map((l) => [l, "0"])) as Record<Lift, string>,
@@ -43,6 +53,7 @@ export function CycleStart({ entries, maxes, cycle, complete, onStart, onBack }:
   const increaseFor = (lift: Lift): number => {
     const pick = picks[lift];
     const s = suggestions[lift];
+    if (pick === "reset") return resetChange(maxes[lift]!);
     if (pick === "custom" || !s) return parseFloat(custom[lift]) || 0;
     return s[pick];
   };
@@ -83,6 +94,7 @@ export function CycleStart({ entries, maxes, cycle, complete, onStart, onBack }:
               { pick: "custom", label: "Own" },
             ]
           : [{ pick: "custom", label: "Own" }];
+        if (missed[lift].length) options.unshift({ pick: "reset", label: "Reset", value: resetChange(max) });
         return (
           <div className="panel cycle-lift" key={lift}>
             <div className="cycle-lift-head">
@@ -93,6 +105,12 @@ export function CycleStart({ entries, maxes, cycle, complete, onStart, onBack }:
                   : "No + sets logged this cycle"}
               </span>
             </div>
+            {missed[lift].length > 0 && (
+              <p className="stall">
+                Stalled: {missed[lift].map((m) => `Week ${m.week} + set ${m.reps} of ${m.min} reps`).join(", ")}. 5/3/1's
+                rule is to reset the training max 10% and build back up.
+              </p>
+            )}
             <div className="seg picks" role="group" aria-label={`${LIFT_NAMES[lift]} increase`} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
               {options.map((o) => (
                 <button

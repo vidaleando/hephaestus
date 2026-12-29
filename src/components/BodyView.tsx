@@ -9,13 +9,16 @@ interface Props {
   weights: Bodyweight[];
   unit: Unit;
   onToggleUnit: () => void;
+  /** Target body weight, kg. */
+  goal: number | undefined;
+  onSaveGoal: (kg: number | null) => Promise<boolean>;
   onAdd: (row: NewBodyweight) => Promise<boolean>;
   onRemove: (id: string) => void;
   toast: (message: string) => void;
 }
 
 /** Body weight log: weigh-ins over time and the % change between them. */
-export function BodyView({ weights, unit, onToggleUnit, onAdd, onRemove, toast }: Props) {
+export function BodyView({ weights, unit, onToggleUnit, goal, onSaveGoal, onAdd, onRemove, toast }: Props) {
   const [value, setValue] = useState("");
   const [date, setDate] = useState(todayISO);
 
@@ -110,6 +113,10 @@ export function BodyView({ weights, unit, onToggleUnit, onAdd, onRemove, toast }
                 unit={unit}
                 points={rows.map((r) => ({ date: r.measured_on, value: r.shown }))}
                 measure={<>y = the weight you entered for that day, in {unit}</>}
+                goal={{
+                  value: goal === undefined ? null : convert(goal, "kg", unit),
+                  onSave: (v) => onSaveGoal(v === null ? null : convert(v, unit, "kg")),
+                }}
               />
             </div>
           )}

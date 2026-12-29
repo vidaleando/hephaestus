@@ -888,6 +888,11 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .icon-btn:disabled { opacity: 0.35; cursor: default; }
 .icon-btn.remove { color: var(--pr); }
 .edit-add { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.edit-add > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.edit-extra { display: flex; gap: 10px; }
+.edit-extra label { flex: 1; }
+.edit-extra label:last-child { flex: 2; }
+.edit-extra input, .edit-extra select { font-size: 15px; padding: 8px 10px; }
 .reset { align-self: center; }
 
 /* Chart trend lines */
@@ -972,3 +977,55 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .restore-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .check { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 14px; font-weight: 500; color: var(--ink); }
 .check input { width: 20px; height: 20px; flex: none; margin: 1px 0 0; accent-color: var(--accent); }
+
+/* Cues and progression */
+.cue {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: var(--accent-soft);
+  font-weight: 600;
+  font-size: 15px;
+}
+.row-cue { font-size: 13px; color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+.nudge {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ok);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.nudge p { margin: 0; flex: 1; font-size: 14px; }
+.nudge .chip { flex: none; }
+.nudge .chip[aria-pressed="true"] { background: var(--ok); color: var(--accent-ink); }
+.stall { margin: 0; font-size: 14px; color: var(--pr); font-weight: 600; }
+
+/* Goals */
+.goal { display: flex; align-items: flex-start; gap: 8px; margin: 6px 8px 0; font-size: 13px; color: var(--muted); }
+.goal b { color: var(--ink); font-weight: 600; }
+.goal .link { font-size: 13px; padding: 0; }
+.goal-key { flex: none; width: 16px; margin-top: 8px; border-top: 2px dotted var(--ok); }
+.goal-edit { align-items: flex-end; flex-wrap: wrap; }
+.goal-edit label { flex: 1; min-width: 120px; }
+.goal-edit input { font-size: 16px; padding: 6px 10px; }
+.goal-edit .chip { padding: 8px 14px; }
+.goal-edit .link { padding-bottom: 8px; }
+
+/* Muscle groups and sessions */
+.groups { display: flex; flex-direction: column; gap: 8px; }
+.groups .note { font-size: 13px; color: var(--muted); }
+.group-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.group-table th { text-align: left; font-weight: 600; padding: 6px 8px 6px 0; width: 3.5em; }
+.group-table td { padding: 6px 0 6px 8px; white-space: nowrap; }
+.group-table .num { text-align: right; width: 3em; }
+.group-table .muted { color: var(--muted); width: 5.5em; }
+.group-bar-cell { width: 100%; }
+.group-bar { display: block; height: 10px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.groups .archive tbody tr { cursor: pointer; }
+.other-exports { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.other-exports > :last-child { grid-column: 1 / -1; }
+.group-table thead th { font-size: 12px; font-weight: 600; color: var(--muted); padding-block: 0 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

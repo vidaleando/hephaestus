@@ -4,7 +4,7 @@ import { niceDate } from "../lib/lifting";
 import type { Programme, TrainingMaxes } from "../lib/programme";
 import { saveFile, SaveFileError } from "../lib/saveFile";
 import type { Bodyweight, Entry } from "../lib/types";
-import type { Cycle } from "../lib/useTrainingMaxes";
+import type { Cycle, Goals } from "../lib/useTrainingMaxes";
 
 interface Props {
   entries: Entry[];
@@ -12,6 +12,7 @@ interface Props {
   maxes: TrainingMaxes;
   cycle: Cycle;
   programme: Programme;
+  goals: Goals;
   /** Add the plan's rows, and replace maxes, cycle and programme with `settings` when given. */
   onRestore: (plan: RestorePlan, settings: Backup | null) => Promise<boolean>;
   toast: (message: string) => void;
@@ -20,7 +21,7 @@ interface Props {
 const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** Download everything as a JSON file, and restore from one. */
-export function BackupPanel({ entries, weights, maxes, cycle, programme, onRestore, toast }: Props) {
+export function BackupPanel({ entries, weights, maxes, cycle, programme, goals, onRestore, toast }: Props) {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ backup: Backup; plan: RestorePlan; skipped: number } | null>(null);
   const [replace, setReplace] = useState(false);
@@ -29,7 +30,7 @@ export function BackupPanel({ entries, weights, maxes, cycle, programme, onResto
   async function download() {
     setBusy(true);
     try {
-      const blob = buildBackup({ entries, bodyweights: weights, maxes, cycle, programme });
+      const blob = buildBackup({ entries, bodyweights: weights, maxes, cycle, programme, goals });
       if (await saveFile(blob, backupFileName())) toast("Backup ready");
     } catch (err) {
       toast(err instanceof SaveFileError ? err.message : "Couldn't create the backup. Try again.");
@@ -71,7 +72,7 @@ export function BackupPanel({ entries, weights, maxes, cycle, programme, onResto
       <div>
         <h2>Backup</h2>
         <p className="hint">
-          Everything you've entered in one file: workouts, weigh-ins, maxes, cycle and programme. Restore it on any device,
+          Everything you've entered in one file: workouts, weigh-ins, maxes, goals, cycle and programme. Restore it on any device,
           signed in or not.
         </p>
       </div>
@@ -88,7 +89,7 @@ export function BackupPanel({ entries, weights, maxes, cycle, programme, onResto
           </p>
           <label className="check">
             <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-            Also replace my 1-rep maxes, cycle (now cycle {cycle.number}) and programme with the backup's (cycle{" "}
+            Also replace my 1-rep maxes, goals, cycle (now cycle {cycle.number}) and programme with the backup's (cycle{" "}
             {pending.backup.cycle.number})
           </label>
           <div className="restore-actions">

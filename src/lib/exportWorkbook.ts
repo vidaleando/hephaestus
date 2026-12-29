@@ -249,6 +249,10 @@ function buildProgramSheet(ws: Worksheet, programme: Programme) {
         ws.getCell(row, c + 1).value = 531;
         ws.getCell(row, c + 2).value = 531;
         ws.getCell(row, c + 3).value = 531;
+      } else if (item.kind === "supp") {
+        ws.getCell(row, c + 1).value = item.scheme === "bbb" ? 10 : 5;
+        ws.getCell(row, c + 2).value = 5;
+        ws.getCell(row, c + 3).value = item.scheme === "bbb" ? `${item.percent}% TM` : "1st set %";
       } else {
         ws.getCell(row, c + 1).value = item.reps;
         ws.getCell(row, c + 2).value = item.sets;

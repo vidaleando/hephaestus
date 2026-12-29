@@ -37,4 +37,5 @@ export const KEYS = {
   strengthView: "hephaestus.strengthView",
   dotsSex: "hephaestus.dotsSex",
   loadFilter: "hephaestus.loadFilter",
+  goals: "hephaestus.goals",
 } as const;

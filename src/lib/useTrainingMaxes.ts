@@ -15,7 +15,22 @@ export interface Cycle {
 
 const FIRST_CYCLE: Cycle = { number: 1, startedOn: null, deload: false };
 
-function parse(row: Record<string, unknown>): { maxes: TrainingMaxes; cycle: Cycle } {
+/**
+ * Targets set on the progress charts, in kg: "lift:<lift>" (estimated 1RM), "exercise:<name in
+ * lower case>" (heaviest weight) or "body".
+ */
+export type Goals = Record<string, number>;
+
+export function parseGoals(value: unknown): Goals {
+  const out: Goals = {};
+  if (!value || typeof value !== "object") return out;
+  for (const [k, v] of Object.entries(value).slice(0, 200)) {
+    if (k.length <= 100 && typeof v === "number" && v > 0 && v < 10_000) out[k] = v;
+  }
+  return out;
+}
+
+function parse(row: Record<string, unknown>): { maxes: TrainingMaxes; cycle: Cycle; goals: Goals } {
   const maxes = { ...EMPTY_MAXES };
   for (const lift of LIFTS) maxes[lift] = row[lift] == null ? null : Number(row[lift]);
   return {
@@ -25,6 +40,7 @@ function parse(row: Record<string, unknown>): { maxes: TrainingMaxes; cycle: Cyc
       startedOn: row.cycle_started_on == null ? null : String(row.cycle_started_on),
       deload: row.deload === true,
     },
+    goals: parseGoals(row.goals),
   };
 }
 
@@ -38,12 +54,14 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
   // Older device-only saves have no `deload` field
   const loadLocalCycle = () => ({ ...FIRST_CYCLE, ...readLocal<Partial<Cycle>>(KEYS.cycle, FIRST_CYCLE) });
   const [cycle, setCycle] = useState<Cycle>(() => (cloud ? FIRST_CYCLE : loadLocalCycle()));
+  const [goals, setGoals] = useState<Goals>(() => (cloud ? {} : parseGoals(readLocal(KEYS.goals, {}))));
   const [loading, setLoading] = useState(cloud);
 
   useEffect(() => {
     if (!supabase || !userId) {
       setMaxes(readLocal(KEYS.maxes, EMPTY_MAXES));
       setCycle(loadLocalCycle());
+      setGoals(parseGoals(readLocal(KEYS.goals, {})));
       setLoading(false);
       return;
     }
@@ -55,7 +73,7 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
       await flush(userId);
       const { data, error } = await db
         .from("training_maxes")
-        .select("squat, bench, deadlift, ohp, cycle, cycle_started_on, deload")
+        .select("squat, bench, deadlift, ohp, cycle, cycle_started_on, deload, goals")
         .maybeSingle();
       if (cancelled) return;
       // A save made offline wins over what the server (or its cached copy) says
@@ -64,12 +82,14 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
         const parsed = parse(row);
         setMaxes(parsed.maxes);
         setCycle(parsed.cycle);
+        setGoals(parsed.goals);
       } else if (error) {
         if (navigator.onLine) onError("Couldn't load your maxes. Check your connection and reopen the app.");
       } else {
         // First sign-in: carry over maxes entered in device-only mode
         const local = readLocal(KEYS.maxes, EMPTY_MAXES);
-        if (LIFTS.some((l) => local[l] != null)) {
+        const localGoals = parseGoals(readLocal(KEYS.goals, {}));
+        if (LIFTS.some((l) => local[l] != null) || Object.keys(localGoals).length) {
           const localCycle = loadLocalCycle();
           const { error: upErr } = await db.from("training_maxes").upsert({
             ...local,
@@ -77,10 +97,12 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
             cycle: localCycle.number,
             cycle_started_on: localCycle.startedOn,
             deload: localCycle.deload,
+            goals: localGoals,
           });
           if (!upErr) {
             setMaxes(local);
             setCycle(localCycle);
+            setGoals(localGoals);
           }
         }
       }
@@ -93,13 +115,15 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
   }, [userId, onError]);
 
   const persist = useCallback(
-    async (nextMaxes: TrainingMaxes, nextCycle: Cycle) => {
-      const previous = { maxes, cycle };
+    async (nextMaxes: TrainingMaxes, nextCycle: Cycle, nextGoals: Goals = goals) => {
+      const previous = { maxes, cycle, goals };
       setMaxes(nextMaxes);
       setCycle(nextCycle);
+      setGoals(nextGoals);
       if (!cloud || !userId) {
         writeLocal(KEYS.maxes, nextMaxes);
         writeLocal(KEYS.cycle, nextCycle);
+        writeLocal(KEYS.goals, nextGoals);
         return true;
       }
       const result = await write(userId, {
@@ -112,18 +136,20 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
           cycle: nextCycle.number,
           cycle_started_on: nextCycle.startedOn,
           deload: nextCycle.deload,
+          goals: nextGoals,
           updated_at: new Date().toISOString(),
         },
       });
       if (result === "failed") {
         setMaxes(previous.maxes);
         setCycle(previous.cycle);
-        onError("Couldn't save your maxes. Try again.");
+        setGoals(previous.goals);
+        onError("Couldn't save that. Try again.");
         return false;
       }
       return true;
     },
-    [maxes, cycle, cloud, userId, onError],
+    [maxes, cycle, goals, cloud, userId, onError],
   );
 
   const save = useCallback((next: TrainingMaxes) => persist(next, cycle), [persist, cycle]);
@@ -137,8 +163,19 @@ export function useTrainingMaxes(userId: string | null, onError: (message: strin
   /** Go into the deload week at the end of this cycle. */
   const startDeload = useCallback(() => persist(maxes, { ...cycle, deload: true }), [persist, maxes, cycle]);
 
-  /** Replace the maxes and cycle, when restoring a backup. */
+  /** Set or clear (null) one goal. */
+  const saveGoal = useCallback(
+    (key: string, value: number | null) => {
+      const next = { ...goals };
+      if (value === null) delete next[key];
+      else next[key] = value;
+      return persist(maxes, cycle, next);
+    },
+    [persist, maxes, cycle, goals],
+  );
+
+  /** Replace the maxes, cycle and goals, when restoring a backup. */
   const restore = persist;
 
-  return { maxes, cycle, loading, save, startNextCycle, startDeload, restore };
+  return { maxes, cycle, goals, loading, save, saveGoal, startNextCycle, startDeload, restore };
 }
