@@ -38,4 +38,6 @@ export const KEYS = {
   dotsSex: "hephaestus.dotsSex",
   loadFilter: "hephaestus.loadFilter",
   goals: "hephaestus.goals",
+  restPeriod: "hephaestus.restPeriod",
+  restScope: "hephaestus.restScope",
 } as const;

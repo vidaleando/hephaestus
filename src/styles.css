@@ -1029,3 +1029,35 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .other-exports > :last-child { grid-column: 1 / -1; }
 .group-table thead th { font-size: 12px; font-weight: 600; color: var(--muted); padding-block: 0 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Rest analysis */
+.rest-controls { display: flex; flex-direction: column; gap: 8px; }
+.rest-controls .fit-models { margin-bottom: 0; }
+.rest-stats .archive th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 9px 12px; border-top: 1px solid var(--line); }
+.rest-stats .archive tbody tr:first-child th { border-top: 0; }
+.rest-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 8px 0; font-size: 12px; color: var(--muted); }
+.rest-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rest-legend i { display: inline-block; width: 16px; flex: none; }
+.key-bar { height: 10px; border-radius: 2px; background: var(--accent); }
+.key-line { border-top: 2px solid var(--ink); }
+.key-dots { border-top: 2px dotted var(--muted); }
+.key-dash { border-top: 2px dashed var(--ink); }
+.rest-fit, .rest-wait { margin: 8px 8px 4px; }
+.rest-fit sup { font-size: 0.75em; }
+.chart > .sub { margin: 8px 8px 4px; }
+.rest-math { padding: 0 4px; }
+.box-rows { display: flex; flex-direction: column; gap: 6px; }
+.box-row { display: grid; grid-template-columns: minmax(0, 7.5em) 1fr 3em; align-items: center; gap: 8px; font-size: 13px; }
+.box-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.box-value { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.box-svg { width: 100%; height: 22px; overflow: visible; }
+.box-svg line, .box-svg rect { vector-effect: non-scaling-stroke; }
+.box-whisker { stroke: var(--muted); stroke-width: 1.5; }
+.box-body { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.box-median { stroke: var(--accent); stroke-width: 3; }
+.box-outlier { stroke: var(--ink); stroke-width: 2; }
+.box-ticks { position: relative; height: 14px; font-size: 11px; color: var(--muted); }
+.box-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.box-ticks span:first-child { transform: none; }
+.box-ticks span:last-child { transform: translateX(-100%); }
+.stat.compact .v { font-size: 20px; line-height: 1.4; white-space: nowrap; }

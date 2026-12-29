@@ -11,14 +11,16 @@ import { ExerciseProgress } from "./ExerciseProgress";
 import { ExportPanel } from "./ExportPanel";
 import { MainLiftProgress } from "./MainLiftProgress";
 import { ReportPanel } from "./ReportPanel";
+import { RestAnalysis } from "./RestAnalysis";
 import { Segmented } from "./Segmented";
 
-type Mode = "531" | "calendar" | "exercises";
+type Mode = "531" | "calendar" | "exercises" | "rest";
 
 const MODES = [
   { value: "531" as Mode, label: "5/3/1" },
   { value: "calendar" as Mode, label: "Calendar" },
   { value: "exercises" as Mode, label: "Exercises" },
+  { value: "rest" as Mode, label: "Rest" },
 ];
 
 interface Props {
@@ -73,6 +75,8 @@ export function ProgressView({
           prs={prs}
           onRemove={onRemove}
         />
+      ) : mode === "rest" ? (
+        <RestAnalysis entries={entries} />
       ) : (
         <ExerciseProgress entries={entries} unit={unit} goals={goals} onSaveGoal={onSaveGoal} />
       )}
